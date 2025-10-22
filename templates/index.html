@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDB 구조 및 리간드 상호작용 뷰어</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="https://3Dmol.csb.pitt.edu/build/3Dmol-min.js"></script>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>PDB 구조 및 리간드 상호작용 뷰어</h1>
+            <p>PDB 구조를 다운로드하고 저분자 리간드의 결합 부위 및 상호작용을 3D로 시각화합니다</p>
+        </header>
+
+        <div class="input-section">
+            <div class="input-group">
+                <label for="pdb-input">PDB ID 입력:</label>
+                <input type="text" id="pdb-input" placeholder="예: 1ATP, 3HHR, 6LU7" maxlength="4">
+                <button id="load-btn" onclick="loadPDB()">구조 로드</button>
+            </div>
+            <div id="loading" class="loading hidden">로딩 중...</div>
+            <div id="error-message" class="error-message hidden"></div>
+        </div>
+
+        <div class="main-content">
+            <div class="viewer-section">
+                <h2>3D 구조 뷰어</h2>
+                <div id="viewer-container"></div>
+                <div class="viewer-controls">
+                    <button onclick="resetView()">뷰 리셋</button>
+                    <button onclick="toggleSurface()">표면 토글</button>
+                    <button onclick="toggleInteractions()">상호작용 표시</button>
+                </div>
+            </div>
+
+            <div class="info-section">
+                <div class="ligand-info">
+                    <h2>리간드 정보</h2>
+                    <div id="ligand-list" class="info-content">
+                        <p class="placeholder">PDB ID를 입력하여 구조를 로드하세요</p>
+                    </div>
+                </div>
+
+                <div class="binding-site-info">
+                    <h2>결합 부위 잔기</h2>
+                    <div id="binding-site-list" class="info-content">
+                        <p class="placeholder">리간드를 선택하면 결합 부위가 표시됩니다</p>
+                    </div>
+                </div>
+
+                <div class="interaction-info">
+                    <h2>상호작용 분석</h2>
+                    <div id="interaction-list" class="info-content">
+                        <div class="interaction-category">
+                            <h3>수소 결합</h3>
+                            <div id="h-bonds" class="interaction-items"></div>
+                        </div>
+                        <div class="interaction-category">
+                            <h3>소수성 상호작용</h3>
+                            <div id="hydrophobic" class="interaction-items"></div>
+                        </div>
+                        <div class="interaction-category">
+                            <h3>파이-파이 스태킹</h3>
+                            <div id="pi-stacking" class="interaction-items"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/viewer.js') }}"></script>
+</body>
+</html>
