@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PDB 구조 및 리간드 상호작용 뷰어</title>
+    <title>약물-약물 상호작용 예측 시스템</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <script src="https://3Dmol.csb.pitt.edu/build/3Dmol-min.js"></script>
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
@@ -11,60 +11,115 @@
 <body>
     <div class="container">
         <header>
-            <h1>PDB 구조 및 리간드 상호작용 뷰어</h1>
-            <p>PDB 구조를 다운로드하고 저분자 리간드의 결합 부위 및 상호작용을 3D로 시각화합니다</p>
+            <h1>💊 약물-약물 상호작용 예측 AI 시스템</h1>
+            <p>병용 투여 시 발생할 수 있는 약물 상호작용 및 부작용을 사전에 예측합니다</p>
         </header>
 
-        <div class="input-section">
-            <div class="input-group">
-                <label for="pdb-input">PDB ID 입력:</label>
-                <input type="text" id="pdb-input" placeholder="예: 1ATP, 3HHR, 6LU7" maxlength="4">
-                <button id="load-btn" onclick="loadPDB()">구조 로드</button>
-            </div>
-            <div id="loading" class="loading hidden">로딩 중...</div>
-            <div id="error-message" class="error-message hidden"></div>
+        <!-- Tab Navigation -->
+        <div class="tab-container">
+            <button class="tab-button active" onclick="switchTab('ddi')">DDI 체커</button>
+            <button class="tab-button" onclick="switchTab('pdb')">약물 3D 구조</button>
         </div>
 
-        <div class="main-content">
-            <div class="viewer-section">
-                <h2>3D 구조 뷰어</h2>
-                <div id="viewer-container"></div>
-                <div class="viewer-controls">
-                    <button onclick="resetView()">뷰 리셋</button>
-                    <button onclick="toggleSurface()">표면 토글</button>
-                    <button onclick="toggleInteractions()">상호작용 표시</button>
+        <!-- DDI Checker Tab -->
+        <div id="ddi-tab" class="tab-content active">
+            <div class="ddi-section">
+                <h2>약물 선택</h2>
+                <div class="drug-selection">
+                    <div class="drug-search">
+                        <input type="text" id="drug-search" placeholder="약물 이름 검색..."
+                               oninput="searchDrugs(this.value)">
+                        <div id="search-results" class="search-results hidden"></div>
+                    </div>
+
+                    <div class="selected-drugs">
+                        <h3>선택된 약물 <span id="selected-count">(0개)</span></h3>
+                        <div id="selected-drug-list" class="drug-tags">
+                            <p class="placeholder">약물을 검색하여 추가하세요</p>
+                        </div>
+                        <button id="check-interaction-btn" onclick="checkInteractions()"
+                                class="primary-button" disabled>상호작용 확인</button>
+                    </div>
+                </div>
+
+                <div id="ddi-loading" class="loading hidden">분석 중...</div>
+                <div id="ddi-error" class="error-message hidden"></div>
+
+                <!-- DDI Results -->
+                <div id="ddi-results" class="ddi-results hidden">
+                    <div class="results-header">
+                        <h2>상호작용 분석 결과</h2>
+                        <div id="risk-badge" class="risk-badge"></div>
+                    </div>
+
+                    <div id="results-summary" class="results-summary"></div>
+
+                    <div class="interaction-details">
+                        <h3>발견된 상호작용</h3>
+                        <div id="interaction-cards" class="interaction-cards"></div>
+                    </div>
+
+                    <div class="recommendations">
+                        <h3>권장사항</h3>
+                        <div id="recommendation-list" class="recommendation-list"></div>
+                    </div>
                 </div>
             </div>
+        </div>
 
-            <div class="info-section">
-                <div class="ligand-info">
-                    <h2>리간드 정보</h2>
-                    <div id="ligand-list" class="info-content">
-                        <p class="placeholder">PDB ID를 입력하여 구조를 로드하세요</p>
+        <!-- PDB Viewer Tab -->
+        <div id="pdb-tab" class="tab-content">
+            <div class="input-section">
+                <div class="input-group">
+                    <label for="pdb-input">PDB ID 입력:</label>
+                    <input type="text" id="pdb-input" placeholder="예: 1ATP, 3HHR, 6LU7" maxlength="4">
+                    <button id="load-btn" onclick="loadPDB()">구조 로드</button>
+                </div>
+                <div id="loading" class="loading hidden">로딩 중...</div>
+                <div id="error-message" class="error-message hidden"></div>
+            </div>
+
+            <div class="main-content">
+                <div class="viewer-section">
+                    <h2>3D 구조 뷰어</h2>
+                    <div id="viewer-container"></div>
+                    <div class="viewer-controls">
+                        <button onclick="resetView()">뷰 리셋</button>
+                        <button onclick="toggleSurface()">표면 토글</button>
+                        <button onclick="toggleInteractions()">상호작용 표시</button>
                     </div>
                 </div>
 
-                <div class="binding-site-info">
-                    <h2>결합 부위 잔기</h2>
-                    <div id="binding-site-list" class="info-content">
-                        <p class="placeholder">리간드를 선택하면 결합 부위가 표시됩니다</p>
+                <div class="info-section">
+                    <div class="ligand-info">
+                        <h2>리간드 정보</h2>
+                        <div id="ligand-list" class="info-content">
+                            <p class="placeholder">PDB ID를 입력하여 구조를 로드하세요</p>
+                        </div>
                     </div>
-                </div>
 
-                <div class="interaction-info">
-                    <h2>상호작용 분석</h2>
-                    <div id="interaction-list" class="info-content">
-                        <div class="interaction-category">
-                            <h3>수소 결합</h3>
-                            <div id="h-bonds" class="interaction-items"></div>
+                    <div class="binding-site-info">
+                        <h2>결합 부위 잔기</h2>
+                        <div id="binding-site-list" class="info-content">
+                            <p class="placeholder">리간드를 선택하면 결합 부위가 표시됩니다</p>
                         </div>
-                        <div class="interaction-category">
-                            <h3>소수성 상호작용</h3>
-                            <div id="hydrophobic" class="interaction-items"></div>
-                        </div>
-                        <div class="interaction-category">
-                            <h3>파이-파이 스태킹</h3>
-                            <div id="pi-stacking" class="interaction-items"></div>
+                    </div>
+
+                    <div class="interaction-info">
+                        <h2>상호작용 분석</h2>
+                        <div id="interaction-list" class="info-content">
+                            <div class="interaction-category">
+                                <h3>수소 결합</h3>
+                                <div id="h-bonds" class="interaction-items"></div>
+                            </div>
+                            <div class="interaction-category">
+                                <h3>소수성 상호작용</h3>
+                                <div id="hydrophobic" class="interaction-items"></div>
+                            </div>
+                            <div class="interaction-category">
+                                <h3>파이-파이 스태킹</h3>
+                                <div id="pi-stacking" class="interaction-items"></div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -73,5 +128,6 @@
     </div>
 
     <script src="{{ url_for('static', filename='js/viewer.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/ddi.js') }}"></script>
 </body>
 </html>

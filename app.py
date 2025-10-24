@@ -7,6 +7,10 @@ import numpy as np
 import os
 import tempfile
 
+# Import DDI modules
+from drug_database import DRUGS, get_drug_list, get_drug_info, search_drugs
+from ddi_engine import predict_interaction, predict_multiple, get_alternatives
+
 app = Flask(__name__)
 CORS(app)
 
@@ -174,6 +178,132 @@ def detect_interactions(ligand_residue, binding_residues):
 def index():
     """Render main page"""
     return render_template('index.html')
+
+
+# ============================================================
+# DDI Prediction API Endpoints
+# ============================================================
+
+@app.route('/api/drugs/list', methods=['GET'])
+def get_drugs():
+    """Get list of all available drugs"""
+    try:
+        drugs = []
+        for name, info in DRUGS.items():
+            drugs.append({
+                'name': name,
+                'name_en': info['name_en'],
+                'category': info['category'],
+                'category_en': info['category_en']
+            })
+        return jsonify({
+            'drugs': drugs,
+            'count': len(drugs)
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/drugs/search', methods=['POST'])
+def search_drugs_api():
+    """Search drugs by name or category"""
+    try:
+        data = request.json
+        query = data.get('query', '').strip()
+
+        if not query:
+            return jsonify({'error': 'Search query is required'}), 400
+
+        results = search_drugs(query)
+        return jsonify({
+            'results': results,
+            'count': len(results),
+            'query': query
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/drugs/<drug_name>', methods=['GET'])
+def get_drug_details(drug_name):
+    """Get detailed information about a specific drug"""
+    try:
+        drug_info = get_drug_info(drug_name)
+
+        if not drug_info:
+            return jsonify({'error': f'Drug "{drug_name}" not found'}), 404
+
+        return jsonify({
+            'name': drug_name,
+            'info': drug_info
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/ddi/predict', methods=['POST'])
+def predict_ddi():
+    """Predict drug-drug interaction between two drugs"""
+    try:
+        data = request.json
+        drug1 = data.get('drug1', '').strip()
+        drug2 = data.get('drug2', '').strip()
+
+        if not drug1 or not drug2:
+            return jsonify({'error': 'Both drug1 and drug2 are required'}), 400
+
+        if drug1 == drug2:
+            return jsonify({'error': 'Cannot check interaction of a drug with itself'}), 400
+
+        result = predict_interaction(drug1, drug2)
+
+        if 'error' in result:
+            return jsonify(result), 400
+
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/ddi/predict-multiple', methods=['POST'])
+def predict_multiple_ddi():
+    """Predict drug-drug interactions for multiple drugs"""
+    try:
+        data = request.json
+        drugs = data.get('drugs', [])
+
+        if not isinstance(drugs, list):
+            return jsonify({'error': 'drugs must be a list'}), 400
+
+        # Remove duplicates and empty strings
+        drugs = list(set([d.strip() for d in drugs if d.strip()]))
+
+        if len(drugs) < 2:
+            return jsonify({'error': 'At least 2 drugs are required'}), 400
+
+        result = predict_multiple(drugs)
+
+        if 'error' in result:
+            return jsonify(result), 400
+
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/drugs/<drug_name>/alternatives', methods=['GET'])
+def get_drug_alternatives(drug_name):
+    """Get alternative drugs in the same category"""
+    try:
+        alternatives = get_alternatives(drug_name)
+
+        return jsonify({
+            'drug': drug_name,
+            'alternatives': alternatives,
+            'count': len(alternatives)
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
 
 
 @app.route('/api/load_pdb', methods=['POST'])
