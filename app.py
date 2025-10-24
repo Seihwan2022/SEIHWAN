@@ -6,13 +6,43 @@ from Bio.PDB.Polypeptide import is_aa
 import numpy as np
 import os
 import tempfile
+import threading
+import time
+
+# Import CPP optimizer modules
+from cpp_optimizer.feature_extractor import CPPFeatureExtractor
+from cpp_optimizer.prediction_model import CPPPredictionModel
+from cpp_optimizer.rl_environment import CPPEnvironment
+from cpp_optimizer.rl_agent import CPPAgent
+from cpp_optimizer.trainer import CPPTrainer
 
 app = Flask(__name__)
 CORS(app)
 
-# Create directory for storing PDB files
+# Create directories
 PDB_DIR = "pdb_files"
+MODEL_DIR = "models"
 os.makedirs(PDB_DIR, exist_ok=True)
+os.makedirs(MODEL_DIR, exist_ok=True)
+
+# Initialize CPP optimizer components
+feature_extractor = CPPFeatureExtractor()
+cpp_trainer = CPPTrainer(model_dir=MODEL_DIR)
+
+# Global training status
+training_status = {
+    'is_training': False,
+    'progress': 0,
+    'status': 'idle',
+    'message': ''
+}
+
+# Try to load pre-trained models
+try:
+    cpp_trainer.load_models()
+    print("Loaded pre-trained CPP optimization models")
+except Exception as e:
+    print(f"No pre-trained models found: {e}")
 
 
 def download_pdb(pdb_id):
@@ -232,6 +262,267 @@ def load_pdb():
 
     except Exception as e:
         return jsonify({'error': str(e)}), 500
+
+
+# ============================================================================
+# CPP OPTIMIZATION ROUTES
+# ============================================================================
+
+@app.route('/cpp')
+def cpp_optimizer():
+    """Render CPP optimizer page"""
+    return render_template('cpp_optimizer.html')
+
+
+@app.route('/api/cpp/predict', methods=['POST'])
+def predict_cpp_efficiency():
+    """Predict penetration efficiency for a peptide sequence"""
+    try:
+        data = request.json
+        sequence = data.get('sequence', '').strip().upper()
+
+        if not sequence:
+            return jsonify({'error': 'Sequence is required'}), 400
+
+        # Validate sequence
+        if not feature_extractor.validate_sequence(sequence):
+            return jsonify({'error': 'Invalid sequence. Use only standard amino acids.'}), 400
+
+        # Check if model is trained
+        if cpp_trainer.prediction_model is None:
+            return jsonify({'error': 'Prediction model not trained. Please train the model first.'}), 400
+
+        # Extract features and predict
+        features = feature_extractor.extract_all_features(sequence)
+        features = features.reshape(1, -1)
+        efficiency = cpp_trainer.prediction_model.predict(features)[0, 0]
+
+        # Get physicochemical properties
+        props = feature_extractor.calculate_physicochemical_properties(sequence)
+        composition = feature_extractor.calculate_composition(sequence)
+        patterns = feature_extractor.calculate_sequence_patterns(sequence)
+
+        return jsonify({
+            'sequence': sequence,
+            'efficiency': float(efficiency),
+            'properties': props,
+            'composition': composition,
+            'patterns': patterns
+        })
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/cpp/optimize', methods=['POST'])
+def optimize_cpp_sequence():
+    """Optimize a peptide sequence using RL agent"""
+    try:
+        data = request.json
+        initial_sequence = data.get('sequence', '').strip().upper()
+        n_iterations = data.get('iterations', 100)
+
+        if not initial_sequence:
+            return jsonify({'error': 'Initial sequence is required'}), 400
+
+        # Validate sequence
+        if not feature_extractor.validate_sequence(initial_sequence):
+            return jsonify({'error': 'Invalid sequence. Use only standard amino acids.'}), 400
+
+        # Check if models are trained
+        if cpp_trainer.rl_agent is None or cpp_trainer.rl_env is None:
+            return jsonify({'error': 'RL agent not trained. Please train the models first.'}), 400
+
+        # Optimize sequence
+        result = cpp_trainer.optimize_sequence(initial_sequence, n_iterations)
+
+        return jsonify(result)
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/cpp/analyze', methods=['POST'])
+def analyze_cpp_sequence():
+    """Comprehensive analysis of a peptide sequence"""
+    try:
+        data = request.json
+        sequence = data.get('sequence', '').strip().upper()
+
+        if not sequence:
+            return jsonify({'error': 'Sequence is required'}), 400
+
+        # Validate sequence
+        if not feature_extractor.validate_sequence(sequence):
+            return jsonify({'error': 'Invalid sequence. Use only standard amino acids.'}), 400
+
+        # Extract all features
+        features = feature_extractor.extract_all_features(sequence)
+        feature_names = feature_extractor.get_feature_names()
+
+        # Get detailed properties
+        props = feature_extractor.calculate_physicochemical_properties(sequence)
+        composition = feature_extractor.calculate_composition(sequence)
+        charge_dist = feature_extractor.calculate_charge_distribution(sequence)
+        patterns = feature_extractor.calculate_sequence_patterns(sequence)
+
+        # Predict efficiency if model is available
+        efficiency = None
+        if cpp_trainer.prediction_model is not None:
+            efficiency_pred = cpp_trainer.prediction_model.predict(features.reshape(1, -1))
+            efficiency = float(efficiency_pred[0, 0])
+
+        # Feature importance if model is available
+        feature_importance = None
+        if cpp_trainer.prediction_model is not None:
+            importance = cpp_trainer.prediction_model.get_feature_importance(features.reshape(1, -1))
+            feature_importance = {
+                name: float(imp) for name, imp in zip(feature_names, importance)
+            }
+
+        return jsonify({
+            'sequence': sequence,
+            'efficiency': efficiency,
+            'properties': props,
+            'composition': composition,
+            'charge_distribution': charge_dist,
+            'patterns': patterns,
+            'feature_importance': feature_importance
+        })
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/cpp/train', methods=['POST'])
+def train_models():
+    """Train CPP optimization models"""
+    global training_status
+
+    if training_status['is_training']:
+        return jsonify({'error': 'Training already in progress'}), 400
+
+    try:
+        data = request.json
+        n_synthetic = data.get('n_synthetic', 500)
+        prediction_epochs = data.get('prediction_epochs', 50)
+        rl_episodes = data.get('rl_episodes', 500)
+
+        # Start training in background thread
+        def train_thread():
+            global training_status
+            try:
+                training_status['is_training'] = True
+                training_status['status'] = 'training'
+                training_status['message'] = 'Starting training...'
+
+                # Run training pipeline
+                results = cpp_trainer.full_training_pipeline(
+                    n_synthetic=n_synthetic,
+                    prediction_epochs=prediction_epochs,
+                    rl_episodes=rl_episodes
+                )
+
+                training_status['status'] = 'completed'
+                training_status['message'] = 'Training completed successfully'
+                training_status['results'] = results
+
+            except Exception as e:
+                training_status['status'] = 'error'
+                training_status['message'] = str(e)
+
+            finally:
+                training_status['is_training'] = False
+
+        thread = threading.Thread(target=train_thread)
+        thread.daemon = True
+        thread.start()
+
+        return jsonify({
+            'message': 'Training started',
+            'status': 'training'
+        })
+
+    except Exception as e:
+        training_status['is_training'] = False
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/cpp/training_status', methods=['GET'])
+def get_training_status():
+    """Get current training status"""
+    return jsonify(training_status)
+
+
+@app.route('/api/cpp/models_info', methods=['GET'])
+def get_models_info():
+    """Get information about loaded models"""
+    return jsonify({
+        'prediction_model_loaded': cpp_trainer.prediction_model is not None,
+        'rl_agent_loaded': cpp_trainer.rl_agent is not None,
+        'models_directory': MODEL_DIR
+    })
+
+
+@app.route('/api/cpp/generate_random', methods=['GET'])
+def generate_random_sequence():
+    """Generate a random peptide sequence"""
+    try:
+        length = request.args.get('length', default=10, type=int)
+        length = max(5, min(30, length))  # Clamp between 5 and 30
+
+        amino_acids = feature_extractor.STANDARD_AAS
+        sequence = ''.join(np.random.choice(amino_acids, size=length))
+
+        return jsonify({'sequence': sequence})
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/cpp/known_cpps', methods=['GET'])
+def get_known_cpps():
+    """Get list of well-known CPP sequences"""
+    known_cpps = [
+        {
+            'name': 'TAT',
+            'sequence': 'GRKKRRQRRRPPQ',
+            'description': 'HIV-1 TAT protein-derived CPP',
+            'type': 'Cationic'
+        },
+        {
+            'name': 'Penetratin',
+            'sequence': 'RQIKIWFQNRRMKWKK',
+            'description': 'Antennapedia homeodomain-derived CPP',
+            'type': 'Amphipathic'
+        },
+        {
+            'name': 'R9',
+            'sequence': 'RRRRRRRRR',
+            'description': 'Poly-arginine peptide',
+            'type': 'Cationic'
+        },
+        {
+            'name': 'R8',
+            'sequence': 'RRRRRRRR',
+            'description': 'Poly-arginine peptide',
+            'type': 'Cationic'
+        },
+        {
+            'name': 'MAP',
+            'sequence': 'KLALKLALKALKAALKLA',
+            'description': 'Model Amphipathic Peptide',
+            'type': 'Amphipathic'
+        },
+        {
+            'name': 'pVEC',
+            'sequence': 'LLIILRRRIRKQAHAHSK',
+            'description': 'Vascular endothelial-cadherin-derived CPP',
+            'type': 'Amphipathic'
+        }
+    ]
+
+    return jsonify({'cpps': known_cpps})
 
 
 if __name__ == '__main__':
