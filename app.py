@@ -6,9 +6,21 @@ from Bio.PDB.Polypeptide import is_aa
 import numpy as np
 import os
 import tempfile
+import json
+from datetime import datetime
+
+# Import lead optimization modules
+from modules.lead_optimizer import LeadOptimizer
+from modules.molecule_generator import MoleculeGenerator
+from modules.admet_predictor import ADMETPredictor
+from modules.synthetic_accessibility import SyntheticAccessibilityScorer
+from modules.activity_predictor import ActivityPredictor
 
 app = Flask(__name__)
 CORS(app)
+
+# Store active optimization jobs
+optimization_jobs = {}
 
 # Create directory for storing PDB files
 PDB_DIR = "pdb_files"
@@ -228,6 +240,228 @@ def load_pdb():
             'pdb_content': pdb_content,
             'pdb_id': pdb_id.upper(),
             'ligands': ligand_analysis
+        })
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+# ==================== LEAD OPTIMIZATION API ENDPOINTS ====================
+
+@app.route('/optimizer')
+def optimizer():
+    """Render lead optimizer page"""
+    return render_template('optimizer.html')
+
+
+@app.route('/api/analyze_molecule', methods=['POST'])
+def analyze_molecule():
+    """Analyze a single molecule for all properties"""
+    try:
+        data = request.json
+        smiles = data.get('smiles', '').strip()
+
+        if not smiles:
+            return jsonify({'error': 'SMILES is required'}), 400
+
+        # Initialize predictors
+        mol_gen = MoleculeGenerator()
+        admet = ADMETPredictor()
+        sa_scorer = SyntheticAccessibilityScorer()
+        activity = ActivityPredictor()
+
+        # Validate molecule
+        mol = mol_gen.smiles_to_mol(smiles)
+        if not mol:
+            return jsonify({'error': 'Invalid SMILES string'}), 400
+
+        # Calculate all properties
+        results = {
+            'smiles': smiles,
+            'molecular_properties': mol_gen.calculate_molecular_properties(smiles),
+            'admet': admet.predict_all(smiles),
+            'synthetic_accessibility': sa_scorer.calculate_retrosynthetic_score(smiles),
+            'activity': activity.comprehensive_activity_prediction(smiles),
+            'qed_score': activity.calculate_qed_score(smiles)
+        }
+
+        return jsonify(results)
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/generate_analogs', methods=['POST'])
+def generate_analogs():
+    """Generate analog molecules"""
+    try:
+        data = request.json
+        smiles = data.get('smiles', '').strip()
+        n_analogs = data.get('n_analogs', 10)
+
+        if not smiles:
+            return jsonify({'error': 'SMILES is required'}), 400
+
+        mol_gen = MoleculeGenerator()
+
+        # Validate molecule
+        mol = mol_gen.smiles_to_mol(smiles)
+        if not mol:
+            return jsonify({'error': 'Invalid SMILES string'}), 400
+
+        # Generate analogs
+        analogs = mol_gen.generate_neighbors(smiles, n_neighbors=n_analogs)
+
+        return jsonify({
+            'parent_smiles': smiles,
+            'analogs': analogs,
+            'count': len(analogs)
+        })
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/start_optimization', methods=['POST'])
+def start_optimization():
+    """Start lead optimization workflow"""
+    try:
+        data = request.json
+        seed_smiles = data.get('seed_molecules', [])
+
+        if not seed_smiles:
+            return jsonify({'error': 'At least one seed molecule is required'}), 400
+
+        # Configuration
+        config = {
+            'population_size': data.get('population_size', 30),
+            'n_generations': data.get('n_generations', 5),
+            'n_neighbors': data.get('n_neighbors', 5),
+            'seed': 42
+        }
+
+        # Create optimizer
+        optimizer = LeadOptimizer(config)
+
+        # Run optimization (synchronous for now)
+        results = optimizer.optimize(seed_smiles)
+
+        # Generate job ID
+        job_id = f"opt_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+        optimization_jobs[job_id] = {
+            'optimizer': optimizer,
+            'results': results,
+            'status': 'completed',
+            'timestamp': datetime.now().isoformat()
+        }
+
+        return jsonify({
+            'job_id': job_id,
+            'status': 'completed',
+            'summary': {
+                'total_molecules_evaluated': results['statistics']['total_molecules_evaluated'],
+                'unique_molecules': results['statistics']['unique_molecules'],
+                'generations_completed': results['statistics']['generations_completed'],
+                'best_score': results['top_molecules'][0]['overall_score'] if results['top_molecules'] else 0
+            }
+        })
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/optimization_results/<job_id>', methods=['GET'])
+def get_optimization_results(job_id):
+    """Get optimization results"""
+    try:
+        if job_id not in optimization_jobs:
+            return jsonify({'error': 'Job not found'}), 404
+
+        job = optimization_jobs[job_id]
+        results = job['results']
+
+        # Return top molecules with details
+        return jsonify({
+            'job_id': job_id,
+            'status': job['status'],
+            'timestamp': job['timestamp'],
+            'top_molecules': results['top_molecules'][:20],
+            'statistics': results['statistics'],
+            'configuration': results['configuration']
+        })
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/optimization_summary/<job_id>', methods=['GET'])
+def get_optimization_summary(job_id):
+    """Get optimization summary"""
+    try:
+        if job_id not in optimization_jobs:
+            return jsonify({'error': 'Job not found'}), 404
+
+        job = optimization_jobs[job_id]
+        optimizer = job['optimizer']
+
+        summary = optimizer.get_optimization_summary()
+
+        return jsonify({
+            'job_id': job_id,
+            'summary': summary
+        })
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/compare_molecules', methods=['POST'])
+def compare_molecules():
+    """Compare multiple molecules"""
+    try:
+        data = request.json
+        smiles_list = data.get('smiles_list', [])
+
+        if not smiles_list or len(smiles_list) < 2:
+            return jsonify({'error': 'At least 2 molecules required'}), 400
+
+        # Initialize predictors
+        mol_gen = MoleculeGenerator()
+        admet = ADMETPredictor()
+        sa_scorer = SyntheticAccessibilityScorer()
+        activity = ActivityPredictor()
+
+        comparisons = []
+
+        for smiles in smiles_list:
+            mol = mol_gen.smiles_to_mol(smiles)
+            if not mol:
+                comparisons.append({
+                    'smiles': smiles,
+                    'valid': False,
+                    'error': 'Invalid SMILES'
+                })
+                continue
+
+            # Quick analysis
+            mol_props = mol_gen.calculate_molecular_properties(smiles)
+            admet_results = admet.predict_all(smiles)
+            sa_score = sa_scorer.calculate_sa_score(smiles)
+            qed = activity.calculate_qed_score(smiles)
+
+            comparisons.append({
+                'smiles': smiles,
+                'valid': True,
+                'molecular_weight': mol_props.get('molecular_weight', 0),
+                'logp': mol_props.get('logp', 0),
+                'admet_score': admet_results.get('overall_score', 0),
+                'sa_score': sa_score,
+                'qed_score': qed
+            })
+
+        return jsonify({
+            'comparisons': comparisons,
+            'count': len(comparisons)
         })
 
     except Exception as e:

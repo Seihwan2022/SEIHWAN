@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 리드 최적화 시스템</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 2fr;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .card {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .card h2 {
+            color: #667eea;
+            margin-bottom: 20px;
+            font-size: 1.5em;
+            border-bottom: 3px solid #667eea;
+            padding-bottom: 10px;
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+        }
+
+        .input-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 600;
+        }
+
+        .input-group input,
+        .input-group textarea,
+        .input-group select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+
+        .input-group input:focus,
+        .input-group textarea:focus,
+        .input-group select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .input-group textarea {
+            min-height: 100px;
+            resize: vertical;
+            font-family: monospace;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            width: 100%;
+            margin-top: 10px;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .btn-secondary {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+            color: #667eea;
+        }
+
+        .loading.active {
+            display: block;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .results-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+
+        .molecule-card {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 20px;
+            border: 2px solid #e0e0e0;
+            transition: all 0.3s;
+        }
+
+        .molecule-card:hover {
+            border-color: #667eea;
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.2);
+            transform: translateY(-3px);
+        }
+
+        .molecule-smiles {
+            font-family: monospace;
+            background: white;
+            padding: 10px;
+            border-radius: 5px;
+            word-break: break-all;
+            margin-bottom: 15px;
+            font-size: 12px;
+        }
+
+        .score-badge {
+            display: inline-block;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: 600;
+            margin: 5px 5px 5px 0;
+        }
+
+        .score-high {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .score-medium {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .score-low {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .property-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .property-row:last-child {
+            border-bottom: none;
+        }
+
+        .property-label {
+            font-weight: 600;
+            color: #555;
+        }
+
+        .property-value {
+            color: #333;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #e0e0e0;
+        }
+
+        .tab {
+            padding: 12px 24px;
+            background: transparent;
+            border: none;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 600;
+            color: #666;
+            border-bottom: 3px solid transparent;
+            transition: all 0.3s;
+        }
+
+        .tab.active {
+            color: #667eea;
+            border-bottom-color: #667eea;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .alert {
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .alert-success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .alert-error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .summary-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 2em;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .stat-label {
+            font-size: 0.9em;
+            opacity: 0.9;
+        }
+
+        .config-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>AI 기반 리드 최적화 시스템</h1>
+            <p>활성, ADMET, 합성 용이성을 동시 최적화하는 분자 설계 플랫폼</p>
+            <div style="margin-top: 15px;">
+                <a href="/" style="display: inline-block; padding: 10px 20px; background: rgba(255,255,255,0.2); color: white; text-decoration: none; border-radius: 5px; font-weight: 600; border: 2px solid white;">
+                    ← PDB 뷰어로 돌아가기
+                </a>
+            </div>
+        </div>
+
+        <div class="main-grid">
+            <!-- Input Panel -->
+            <div class="card">
+                <h2>입력 설정</h2>
+
+                <div class="tabs">
+                    <button class="tab active" onclick="switchTab('single')">단일 분석</button>
+                    <button class="tab" onclick="switchTab('optimize')">최적화</button>
+                </div>
+
+                <!-- Single Analysis Tab -->
+                <div id="single-tab" class="tab-content active">
+                    <div class="input-group">
+                        <label for="single-smiles">SMILES 입력</label>
+                        <input type="text" id="single-smiles" placeholder="예: CC(=O)OC1=CC=CC=C1C(=O)O">
+                    </div>
+                    <button class="btn" onclick="analyzeSingleMolecule()">분자 분석</button>
+                    <button class="btn btn-secondary" onclick="generateAnalogs()">유사체 생성</button>
+                </div>
+
+                <!-- Optimization Tab -->
+                <div id="optimize-tab" class="tab-content">
+                    <div class="input-group">
+                        <label for="seed-smiles">시드 분자 (한 줄에 하나씩)</label>
+                        <textarea id="seed-smiles" placeholder="CC(=O)OC1=CC=CC=C1C(=O)O&#10;CCO&#10;..."></textarea>
+                    </div>
+
+                    <div class="config-grid">
+                        <div class="input-group">
+                            <label for="population-size">Population Size</label>
+                            <input type="number" id="population-size" value="30" min="10" max="100">
+                        </div>
+
+                        <div class="input-group">
+                            <label for="n-generations">Generations</label>
+                            <input type="number" id="n-generations" value="5" min="1" max="20">
+                        </div>
+
+                        <div class="input-group">
+                            <label for="n-neighbors">Neighbors/Gen</label>
+                            <input type="number" id="n-neighbors" value="5" min="1" max="20">
+                        </div>
+                    </div>
+
+                    <button class="btn" onclick="startOptimization()">최적화 시작</button>
+                </div>
+
+                <div class="loading" id="loading">
+                    <div class="spinner"></div>
+                    <p>처리 중...</p>
+                </div>
+            </div>
+
+            <!-- Results Panel -->
+            <div class="card">
+                <h2>결과</h2>
+                <div id="results">
+                    <p style="text-align: center; color: #999; padding: 40px;">
+                        분석할 분자를 입력하거나 최적화를 시작하세요.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function switchTab(tab) {
+            // Update tab buttons
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            event.target.classList.add('active');
+
+            // Update tab content
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            document.getElementById(tab + '-tab').classList.add('active');
+        }
+
+        function showLoading() {
+            document.getElementById('loading').classList.add('active');
+        }
+
+        function hideLoading() {
+            document.getElementById('loading').classList.remove('active');
+        }
+
+        function showError(message) {
+            const resultsDiv = document.getElementById('results');
+            resultsDiv.innerHTML = `<div class="alert alert-error">${message}</div>`;
+        }
+
+        function getScoreClass(score) {
+            if (score >= 70) return 'score-high';
+            if (score >= 40) return 'score-medium';
+            return 'score-low';
+        }
+
+        async function analyzeSingleMolecule() {
+            const smiles = document.getElementById('single-smiles').value.trim();
+
+            if (!smiles) {
+                showError('SMILES를 입력하세요.');
+                return;
+            }
+
+            showLoading();
+
+            try {
+                const response = await fetch('/api/analyze_molecule', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ smiles })
+                });
+
+                const data = await response.json();
+
+                if (data.error) {
+                    showError(data.error);
+                    return;
+                }
+
+                displaySingleAnalysis(data);
+            } catch (error) {
+                showError('분석 중 오류가 발생했습니다: ' + error.message);
+            } finally {
+                hideLoading();
+            }
+        }
+
+        function displaySingleAnalysis(data) {
+            const resultsDiv = document.getElementById('results');
+
+            const admetScore = data.admet?.overall_score || 0;
+            const saScore = data.synthetic_accessibility?.sa_score || 0;
+            const qedScore = (data.qed_score * 100) || 0;
+
+            resultsDiv.innerHTML = `
+                <div class="alert alert-success">분석 완료!</div>
+
+                <div class="molecule-card">
+                    <h3>분자 정보</h3>
+                    <div class="molecule-smiles">${data.smiles}</div>
+
+                    <div style="margin: 20px 0;">
+                        <span class="score-badge ${getScoreClass(admetScore)}">
+                            ADMET: ${admetScore.toFixed(1)}
+                        </span>
+                        <span class="score-badge ${getScoreClass(100 - saScore * 10)}">
+                            SA: ${saScore.toFixed(1)}/10
+                        </span>
+                        <span class="score-badge ${getScoreClass(qedScore)}">
+                            QED: ${qedScore.toFixed(1)}
+                        </span>
+                    </div>
+
+                    <h4>분자 특성</h4>
+                    <div class="property-row">
+                        <span class="property-label">분자량</span>
+                        <span class="property-value">${data.molecular_properties?.molecular_weight?.toFixed(2) || 'N/A'}</span>
+                    </div>
+                    <div class="property-row">
+                        <span class="property-label">LogP</span>
+                        <span class="property-value">${data.molecular_properties?.logp?.toFixed(2) || 'N/A'}</span>
+                    </div>
+                    <div class="property-row">
+                        <span class="property-label">HBD</span>
+                        <span class="property-value">${data.molecular_properties?.hbd || 'N/A'}</span>
+                    </div>
+                    <div class="property-row">
+                        <span class="property-label">HBA</span>
+                        <span class="property-value">${data.molecular_properties?.hba || 'N/A'}</span>
+                    </div>
+
+                    <h4 style="margin-top: 20px;">ADMET</h4>
+                    <div class="property-row">
+                        <span class="property-label">경구 생체이용률</span>
+                        <span class="property-value">${data.admet?.absorption?.oral_bioavailability || 'N/A'}</span>
+                    </div>
+                    <div class="property-row">
+                        <span class="property-label">Lipinski 위반</span>
+                        <span class="property-value">${data.admet?.absorption?.lipinski_violations || 'N/A'}</span>
+                    </div>
+                    <div class="property-row">
+                        <span class="property-label">BBB 투과</span>
+                        <span class="property-value">${data.admet?.distribution?.bbb_permeable ? 'Yes' : 'No'}</span>
+                    </div>
+
+                    <h4 style="margin-top: 20px;">합성 용이성</h4>
+                    <div class="property-row">
+                        <span class="property-label">실행 가능성</span>
+                        <span class="property-value">${data.synthetic_accessibility?.feasibility || 'N/A'}</span>
+                    </div>
+                    <div class="property-row">
+                        <span class="property-label">예상 단계</span>
+                        <span class="property-value">${data.synthetic_accessibility?.estimated_steps || 'N/A'}</span>
+                    </div>
+                </div>
+            `;
+        }
+
+        async function generateAnalogs() {
+            const smiles = document.getElementById('single-smiles').value.trim();
+
+            if (!smiles) {
+                showError('SMILES를 입력하세요.');
+                return;
+            }
+
+            showLoading();
+
+            try {
+                const response = await fetch('/api/generate_analogs', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ smiles, n_analogs: 10 })
+                });
+
+                const data = await response.json();
+
+                if (data.error) {
+                    showError(data.error);
+                    return;
+                }
+
+                displayAnalogs(data);
+            } catch (error) {
+                showError('유사체 생성 중 오류가 발생했습니다: ' + error.message);
+            } finally {
+                hideLoading();
+            }
+        }
+
+        function displayAnalogs(data) {
+            const resultsDiv = document.getElementById('results');
+
+            let html = `
+                <div class="alert alert-success">${data.count}개의 유사체를 생성했습니다!</div>
+                <h3>원본 분자</h3>
+                <div class="molecule-smiles">${data.parent_smiles}</div>
+                <h3 style="margin-top: 20px;">생성된 유사체</h3>
+                <div class="results-grid">
+            `;
+
+            data.analogs.forEach((analog, idx) => {
+                html += `
+                    <div class="molecule-card">
+                        <h4>유사체 ${idx + 1}</h4>
+                        <div class="molecule-smiles">${analog}</div>
+                        <button class="btn" style="margin-top: 10px; font-size: 12px;"
+                                onclick="document.getElementById('single-smiles').value='${analog}'; analyzeSingleMolecule();">
+                            분석하기
+                        </button>
+                    </div>
+                `;
+            });
+
+            html += '</div>';
+            resultsDiv.innerHTML = html;
+        }
+
+        async function startOptimization() {
+            const seedText = document.getElementById('seed-smiles').value.trim();
+
+            if (!seedText) {
+                showError('시드 분자를 입력하세요.');
+                return;
+            }
+
+            const seedMolecules = seedText.split('\n').map(s => s.trim()).filter(s => s);
+
+            if (seedMolecules.length === 0) {
+                showError('최소 1개의 시드 분자가 필요합니다.');
+                return;
+            }
+
+            const populationSize = parseInt(document.getElementById('population-size').value);
+            const nGenerations = parseInt(document.getElementById('n-generations').value);
+            const nNeighbors = parseInt(document.getElementById('n-neighbors').value);
+
+            showLoading();
+
+            try {
+                const response = await fetch('/api/start_optimization', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        seed_molecules: seedMolecules,
+                        population_size: populationSize,
+                        n_generations: nGenerations,
+                        n_neighbors: nNeighbors
+                    })
+                });
+
+                const data = await response.json();
+
+                if (data.error) {
+                    showError(data.error);
+                    return;
+                }
+
+                // Fetch full results
+                await displayOptimizationResults(data.job_id);
+            } catch (error) {
+                showError('최적화 중 오류가 발생했습니다: ' + error.message);
+            } finally {
+                hideLoading();
+            }
+        }
+
+        async function displayOptimizationResults(jobId) {
+            try {
+                const response = await fetch(`/api/optimization_results/${jobId}`);
+                const data = await response.json();
+
+                if (data.error) {
+                    showError(data.error);
+                    return;
+                }
+
+                const resultsDiv = document.getElementById('results');
+
+                let html = `
+                    <div class="alert alert-success">최적화 완료!</div>
+
+                    <div class="summary-stats">
+                        <div class="stat-card">
+                            <div class="stat-value">${data.statistics.total_molecules_evaluated}</div>
+                            <div class="stat-label">평가된 분자</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-value">${data.statistics.unique_molecules}</div>
+                            <div class="stat-label">고유 분자</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-value">${data.statistics.generations_completed}</div>
+                            <div class="stat-label">세대</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-value">${data.top_molecules[0]?.overall_score?.toFixed(1) || 0}</div>
+                            <div class="stat-label">최고 점수</div>
+                        </div>
+                    </div>
+
+                    <h3>상위 분자</h3>
+                    <div class="results-grid">
+                `;
+
+                data.top_molecules.slice(0, 12).forEach((mol, idx) => {
+                    html += `
+                        <div class="molecule-card">
+                            <h4>순위 ${idx + 1} (점수: ${mol.overall_score.toFixed(1)})</h4>
+                            <div class="molecule-smiles">${mol.smiles}</div>
+                            <div style="margin: 10px 0;">
+                                <span class="score-badge ${getScoreClass(mol.objective_scores.activity)}">
+                                    활성: ${mol.objective_scores.activity.toFixed(1)}
+                                </span>
+                                <span class="score-badge ${getScoreClass(mol.objective_scores.admet)}">
+                                    ADMET: ${mol.objective_scores.admet.toFixed(1)}
+                                </span>
+                                <span class="score-badge ${getScoreClass(mol.objective_scores.synthetic_accessibility)}">
+                                    SA: ${mol.objective_scores.synthetic_accessibility.toFixed(1)}
+                                </span>
+                            </div>
+                            <div class="property-row">
+                                <span class="property-label">분자량</span>
+                                <span class="property-value">${mol.molecular_properties?.molecular_weight?.toFixed(2) || 'N/A'}</span>
+                            </div>
+                            <div class="property-row">
+                                <span class="property-label">LogP</span>
+                                <span class="property-value">${mol.molecular_properties?.logp?.toFixed(2) || 'N/A'}</span>
+                            </div>
+                            <div class="property-row">
+                                <span class="property-label">세대</span>
+                                <span class="property-value">${mol.generation}</span>
+                            </div>
+                        </div>
+                    `;
+                });
+
+                html += '</div>';
+                resultsDiv.innerHTML = html;
+            } catch (error) {
+                showError('결과 표시 중 오류가 발생했습니다: ' + error.message);
+            }
+        }
+    </script>
+</body>
+</html>
