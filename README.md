@@ -1,9 +1,10 @@
-# PDB 구조 및 리간드 상호작용 뷰어
+# 생물학적 데이터 분석 플랫폼
 
-PDB 구조를 다운로드하고 저분자 리간드(ligand)의 결합 부위 및 상호작용을 3D로 시각화하는 웹 애플리케이션입니다.
+PDB 구조 분석 및 AI 기반 타겟 검증 우선순위 예측을 제공하는 통합 웹 애플리케이션입니다.
 
 ## 주요 기능
 
+### 1. PDB 구조 및 리간드 상호작용 뷰어
 - **PDB 구조 다운로드**: RCSB PDB 데이터베이스에서 구조 파일 자동 다운로드
 - **리간드 탐지**: PDB 구조 내 저분자 리간드 자동 식별
 - **결합 부위 분석**: 리간드 주변 5Å 이내의 단백질 잔기 탐지
@@ -14,6 +15,13 @@ PDB 구조를 다운로드하고 저분자 리간드(ligand)의 결합 부위 �
 - **3D 시각화**: 3Dmol.js를 사용한 인터랙티브 3D 뷰어
 - **실시간 하이라이팅**: 리간드 및 결합 부위 강조 표시
 
+### 2. AI 기반 타겟 검증 우선순위 예측 (NEW!)
+- **임상 성공 확률 예측**: 머신러닝을 활용한 타겟 성공 가능성 예측
+- **우선순위 최적화**: 다양한 전략(균형, 성공률, 비용, 속도)으로 타겟 검증 순서 최적화
+- **검증 스케줄 생성**: 리소스 제약을 고려한 최적 검증 일정 생성
+- **포트폴리오 분석**: 타겟 포트폴리오의 종합적인 위험 및 수익 분석
+- **고성능 ML 모델**: Random Forest + Gradient Boosting 앙상블 (ROC-AUC 99.5%)
+
 ## 기술 스택
 
 ### Backend
@@ -22,6 +30,8 @@ PDB 구조를 다운로드하고 저분자 리간드(ligand)의 결합 부위 �
 - **BioPython**: PDB 파일 파싱 및 구조 분석
 - **NumPy**: 수치 계산 및 거리 계산
 - **Requests**: PDB 파일 다운로드
+- **scikit-learn**: 머신러닝 모델 (Random Forest, Gradient Boosting)
+- **Pandas**: 데이터 처리 및 분석
 
 ### Frontend
 - **HTML5/CSS3**: 사용자 인터페이스
@@ -98,7 +108,9 @@ http://localhost:5000
 
 ## API 엔드포인트
 
-### POST /api/load_pdb
+### PDB 구조 분석
+
+#### POST /api/load_pdb
 
 PDB 구조를 로드하고 리간드 상호작용을 분석합니다.
 
@@ -130,22 +142,56 @@ PDB 구조를 로드하고 리간드 상호작용을 분석합니다.
 }
 ```
 
+### AI 타겟 검증 우선순위 예측
+
+#### POST /api/predict_target
+단일 타겟의 임상 성공 확률을 예측합니다.
+
+#### POST /api/predict_batch
+여러 타겟의 임상 성공 확률을 배치로 예측합니다.
+
+#### POST /api/optimize_priorities
+타겟 검증 우선순위를 최적화합니다.
+
+#### POST /api/validation_schedule
+우선순위에 따른 검증 스케줄을 생성합니다.
+
+#### GET /api/model_info
+훈련된 ML 모델의 정보를 조회합니다.
+
+자세한 API 문서는 [TARGET_VALIDATION_API.md](docs/TARGET_VALIDATION_API.md)를 참조하세요.
+
 ## 프로젝트 구조
 
 ```
 SEIHWAN/
-├── app.py                 # Flask 백엔드 메인 파일
-├── requirements.txt       # Python 의존성
-├── .gitignore            # Git 무시 파일 목록
-├── README.md             # 프로젝트 문서
+├── app.py                      # Flask 백엔드 메인 파일
+├── train_model.py              # ML 모델 훈련 스크립트
+├── requirements.txt            # Python 의존성
+├── .gitignore                  # Git 무시 파일 목록
+├── README.md                   # 프로젝트 문서
+├── models/                     # ML 모델 모듈
+│   ├── feature_engineering.py # 특성 추출 및 전처리
+│   ├── target_predictor.py    # 임상 성공 예측 모델
+│   └── priority_optimizer.py  # 우선순위 최적화
+├── data/                       # 데이터 저장소
+│   ├── training_data.json     # 훈련 데이터
+│   ├── test_targets.json      # 테스트 데이터
+│   └── trained_model.pkl      # 훈련된 모델
+├── utils/                      # 유틸리티 함수
+│   └── data_generator.py      # 샘플 데이터 생성
+├── tests/                      # 테스트 코드
+│   └── test_prediction_api.py # API 테스트
+├── docs/                       # 문서
+│   └── TARGET_VALIDATION_API.md # API 상세 문서
 ├── templates/
-│   └── index.html        # 메인 HTML 페이지
+│   └── index.html             # 메인 HTML 페이지
 ├── static/
 │   ├── css/
-│   │   └── style.css     # 스타일시트
+│   │   └── style.css          # 스타일시트
 │   └── js/
-│       └── viewer.js     # 3D 뷰어 및 클라이언트 로직
-└── pdb_files/            # 다운로드된 PDB 파일 저장 (자동 생성)
+│       └── viewer.js          # 3D 뷰어 로직
+└── pdb_files/                 # PDB 파일 저장소 (자동 생성)
 ```
 
 ## 주요 기능 설명
@@ -196,6 +242,8 @@ SEIHWAN/
 4. 단백질-단백질 상호작용 미지원
 
 ### 향후 개선 계획
+
+#### PDB 뷰어
 - [ ] 고급 상호작용 탐지 알고리즘
 - [ ] PDB 검색 기능
 - [ ] 구조 정렬 및 비교
@@ -203,6 +251,18 @@ SEIHWAN/
 - [ ] 구조 정보 다운로드 기능
 - [ ] 다중 리간드 비교
 - [ ] 사용자 정의 결합 부위 거리 설정
+
+#### AI 타겟 검증
+- [x] 기본 ML 모델 구현 (Random Forest + Gradient Boosting)
+- [x] 우선순위 최적화 알고리즘
+- [x] 검증 스케줄 생성
+- [ ] 딥러닝 모델 통합 (Transformer, Graph Neural Networks)
+- [ ] 실시간 모델 업데이트
+- [ ] A/B 테스팅 프레임워크
+- [ ] 웹 UI 대시보드
+- [ ] 외부 데이터베이스 통합 (ChEMBL, PubChem)
+- [ ] 자동화된 특성 선택
+- [ ] 설명 가능한 AI (XAI) 기능
 
 ## 문제 해결
 

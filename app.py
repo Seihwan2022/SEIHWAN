@@ -6,6 +6,13 @@ from Bio.PDB.Polypeptide import is_aa
 import numpy as np
 import os
 import tempfile
+import sys
+
+# Add project root to path for imports
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from models.target_predictor import ClinicalSuccessPredictor
+from models.priority_optimizer import TargetPriorityOptimizer, ValidationConstraints
 
 app = Flask(__name__)
 CORS(app)
@@ -13,6 +20,22 @@ CORS(app)
 # Create directory for storing PDB files
 PDB_DIR = "pdb_files"
 os.makedirs(PDB_DIR, exist_ok=True)
+
+# Load trained model for target prediction
+MODEL_PATH = "data/trained_model.pkl"
+predictor = None
+
+def load_predictor():
+    """Load the trained predictor model."""
+    global predictor
+    if predictor is None and os.path.exists(MODEL_PATH):
+        try:
+            predictor = ClinicalSuccessPredictor()
+            predictor.load_model(MODEL_PATH)
+            print(f"Model loaded successfully from {MODEL_PATH}")
+        except Exception as e:
+            print(f"Error loading model: {e}")
+    return predictor
 
 
 def download_pdb(pdb_id):
@@ -234,5 +257,202 @@ def load_pdb():
         return jsonify({'error': str(e)}), 500
 
 
+@app.route('/api/predict_target', methods=['POST'])
+def predict_target():
+    """Predict clinical success probability for a single target."""
+    try:
+        # Load predictor
+        pred = load_predictor()
+        if pred is None:
+            return jsonify({
+                'error': 'Model not loaded. Please train the model first.'
+            }), 500
+
+        # Get target data
+        data = request.json
+        target_data = data.get('target', {})
+
+        if not target_data:
+            return jsonify({'error': 'Target data is required'}), 400
+
+        # Make prediction
+        result = pred.predict_single_target(target_data)
+
+        return jsonify({
+            'success': True,
+            'prediction': result
+        })
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/predict_batch', methods=['POST'])
+def predict_batch():
+    """Predict clinical success probability for multiple targets."""
+    try:
+        # Load predictor
+        pred = load_predictor()
+        if pred is None:
+            return jsonify({
+                'error': 'Model not loaded. Please train the model first.'
+            }), 500
+
+        # Get targets data
+        data = request.json
+        targets = data.get('targets', [])
+
+        if not targets:
+            return jsonify({'error': 'Targets list is required'}), 400
+
+        # Make predictions
+        results = pred.predict_batch(targets)
+
+        return jsonify({
+            'success': True,
+            'predictions': results,
+            'count': len(results)
+        })
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/optimize_priorities', methods=['POST'])
+def optimize_priorities():
+    """Optimize target validation priorities."""
+    try:
+        # Load predictor
+        pred = load_predictor()
+        if pred is None:
+            return jsonify({
+                'error': 'Model not loaded. Please train the model first.'
+            }), 500
+
+        # Get request data
+        data = request.json
+        targets = data.get('targets', [])
+        optimize_for = data.get('optimize_for', 'balanced')
+        constraints = data.get('constraints', {})
+
+        if not targets:
+            return jsonify({'error': 'Targets list is required'}), 400
+
+        # Make predictions first
+        predictions = pred.predict_batch(targets)
+
+        # Merge predictions with target data
+        targets_with_predictions = []
+        for i, target in enumerate(targets):
+            target_copy = target.copy()
+            target_copy['success_probability'] = predictions[i]['success_probability']
+            targets_with_predictions.append(target_copy)
+
+        # Create optimizer with constraints
+        validation_constraints = ValidationConstraints(**constraints) if constraints else None
+        optimizer = TargetPriorityOptimizer(constraints=validation_constraints)
+
+        # Optimize priorities
+        priorities = optimizer.optimize_priorities(
+            targets_with_predictions,
+            optimize_for=optimize_for
+        )
+
+        # Generate portfolio metrics
+        portfolio_metrics = optimizer.calculate_portfolio_metrics()
+
+        # Export to JSON format
+        priority_list = optimizer.export_priorities_to_json()
+
+        return jsonify({
+            'success': True,
+            'priorities': priority_list,
+            'portfolio_metrics': portfolio_metrics,
+            'optimization_strategy': optimize_for
+        })
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/validation_schedule', methods=['POST'])
+def validation_schedule():
+    """Generate validation schedule for prioritized targets."""
+    try:
+        # Load predictor
+        pred = load_predictor()
+        if pred is None:
+            return jsonify({
+                'error': 'Model not loaded. Please train the model first.'
+            }), 500
+
+        # Get request data
+        data = request.json
+        targets = data.get('targets', [])
+        optimize_for = data.get('optimize_for', 'balanced')
+        constraints = data.get('constraints', {})
+
+        if not targets:
+            return jsonify({'error': 'Targets list is required'}), 400
+
+        # Make predictions
+        predictions = pred.predict_batch(targets)
+
+        # Merge predictions with target data
+        targets_with_predictions = []
+        for i, target in enumerate(targets):
+            target_copy = target.copy()
+            target_copy['success_probability'] = predictions[i]['success_probability']
+            targets_with_predictions.append(target_copy)
+
+        # Create optimizer and optimize
+        validation_constraints = ValidationConstraints(**constraints) if constraints else None
+        optimizer = TargetPriorityOptimizer(constraints=validation_constraints)
+        priorities = optimizer.optimize_priorities(
+            targets_with_predictions,
+            optimize_for=optimize_for
+        )
+
+        # Generate schedule
+        schedule_df = optimizer.generate_validation_schedule()
+
+        # Convert to JSON-friendly format
+        schedule = schedule_df.to_dict('records')
+
+        return jsonify({
+            'success': True,
+            'schedule': schedule,
+            'total_targets': len(schedule)
+        })
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/model_info', methods=['GET'])
+def model_info():
+    """Get information about the trained model."""
+    try:
+        # Load predictor
+        pred = load_predictor()
+        if pred is None:
+            return jsonify({
+                'error': 'Model not loaded. Please train the model first.'
+            }), 500
+
+        # Get model info
+        info = pred.get_model_info()
+
+        return jsonify({
+            'success': True,
+            'model_info': info
+        })
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
 if __name__ == '__main__':
+    # Load model on startup
+    load_predictor()
     app.run(debug=True, port=5000)

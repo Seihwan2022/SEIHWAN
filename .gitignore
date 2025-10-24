@@ -30,3 +30,10 @@ instance/
 htmlcov/
 *.log
 pdb_files/
+
+# ML model files (large files)
+data/*.pkl
+data/trained_model.pkl
+
+# Keep sample data but ignore large datasets
+data/large_*.json
