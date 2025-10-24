@@ -37,6 +37,45 @@ header p {
     opacity: 0.9;
 }
 
+/* Tab Navigation */
+.tab-navigation {
+    display: flex;
+    background: #f8f9fa;
+    border-bottom: 2px solid #dee2e6;
+}
+
+.tab-button {
+    flex: 1;
+    padding: 15px 30px;
+    background: transparent;
+    border: none;
+    border-bottom: 3px solid transparent;
+    font-size: 1.1em;
+    font-weight: 600;
+    color: #6c757d;
+    cursor: pointer;
+    transition: all 0.3s;
+}
+
+.tab-button:hover {
+    background: #e9ecef;
+    color: #495057;
+}
+
+.tab-button.active {
+    background: white;
+    color: #667eea;
+    border-bottom-color: #667eea;
+}
+
+.tab-content {
+    display: none;
+}
+
+.tab-content.active {
+    display: block;
+}
+
 .input-section {
     padding: 30px;
     background: #f8f9fa;
@@ -283,6 +322,242 @@ header p {
     }
 }
 
+/* Quantum Calculation Styles */
+.quantum-input {
+    display: block;
+    max-width: 900px;
+}
+
+.quantum-input label {
+    display: block;
+    margin-bottom: 8px;
+}
+
+#smiles-input {
+    width: 100%;
+    padding: 12px 20px;
+    border: 2px solid #dee2e6;
+    border-radius: 8px;
+    font-size: 1em;
+    margin-bottom: 15px;
+    transition: border-color 0.3s;
+}
+
+#smiles-input:focus {
+    outline: none;
+    border-color: #667eea;
+}
+
+.calculation-settings {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 15px;
+    margin-bottom: 15px;
+}
+
+.setting-group {
+    display: flex;
+    flex-direction: column;
+}
+
+.setting-group label {
+    font-weight: 600;
+    color: #495057;
+    margin-bottom: 8px;
+}
+
+.setting-group select {
+    padding: 10px 15px;
+    border: 2px solid #dee2e6;
+    border-radius: 8px;
+    font-size: 1em;
+    background: white;
+    cursor: pointer;
+    transition: border-color 0.3s;
+}
+
+.setting-group select:focus {
+    outline: none;
+    border-color: #667eea;
+}
+
+#calculate-btn {
+    width: 100%;
+    padding: 12px 30px;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 1em;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+
+#calculate-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+}
+
+#calculate-btn:active {
+    transform: translateY(0);
+}
+
+#quantum-viewer-container {
+    width: 100%;
+    height: 600px;
+    border: 2px solid #dee2e6;
+    border-radius: 10px;
+    background: #000;
+    position: relative;
+    overflow: hidden;
+}
+
+.molecular-properties, .quantum-results, .charge-distribution {
+    margin-bottom: 30px;
+}
+
+.molecular-properties h2, .quantum-results h2, .charge-distribution h2 {
+    color: #495057;
+    margin-bottom: 15px;
+    font-size: 1.3em;
+    border-bottom: 2px solid #667eea;
+    padding-bottom: 10px;
+}
+
+.result-category {
+    margin-bottom: 20px;
+}
+
+.result-category h3 {
+    color: #667eea;
+    font-size: 1.1em;
+    margin-bottom: 10px;
+    padding-left: 10px;
+    border-left: 4px solid #667eea;
+}
+
+.result-items {
+    padding-left: 10px;
+}
+
+.result-item {
+    background: #f1f3f5;
+    padding: 10px;
+    border-radius: 5px;
+    margin-bottom: 8px;
+    font-size: 0.95em;
+    border-left: 3px solid #868e96;
+    display: flex;
+    justify-content: space-between;
+}
+
+.result-item .label {
+    font-weight: 600;
+    color: #495057;
+}
+
+.result-item .value {
+    color: #667eea;
+    font-weight: 600;
+}
+
+.property-item {
+    background: #e7f5ff;
+    padding: 10px;
+    border-radius: 5px;
+    margin-bottom: 8px;
+    font-size: 0.95em;
+    display: flex;
+    justify-content: space-between;
+    border-left: 3px solid #1971c2;
+}
+
+.property-item .label {
+    font-weight: 600;
+    color: #1971c2;
+}
+
+.property-item .value {
+    color: #495057;
+    font-weight: 600;
+}
+
+.charge-item {
+    background: #fff5f5;
+    padding: 8px 12px;
+    border-radius: 5px;
+    margin-bottom: 6px;
+    font-size: 0.9em;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.charge-item .atom-info {
+    font-weight: 600;
+    color: #495057;
+}
+
+.charge-item .charge-value {
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 4px;
+}
+
+.charge-item .charge-positive {
+    background: #ffc9c9;
+    color: #c92a2a;
+}
+
+.charge-item .charge-negative {
+    background: #b2f2bb;
+    color: #2b8a3e;
+}
+
+.charge-item .charge-neutral {
+    background: #e9ecef;
+    color: #495057;
+}
+
+/* Example Molecules Section */
+.examples-section {
+    padding: 20px 30px;
+    background: #f8f9fa;
+    border-top: 2px solid #e9ecef;
+}
+
+.examples-section h3 {
+    color: #495057;
+    margin-bottom: 15px;
+    font-size: 1.1em;
+}
+
+.example-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.example-buttons button {
+    padding: 8px 16px;
+    background: white;
+    color: #667eea;
+    border: 2px solid #667eea;
+    border-radius: 6px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s;
+    font-size: 0.9em;
+}
+
+.example-buttons button:hover {
+    background: #667eea;
+    color: white;
+    transform: translateY(-2px);
+    box-shadow: 0 3px 10px rgba(102, 126, 234, 0.3);
+}
+
 @media (max-width: 768px) {
     header h1 {
         font-size: 1.8em;
@@ -293,7 +568,16 @@ header p {
         align-items: stretch;
     }
 
-    #viewer-container {
+    #viewer-container, #quantum-viewer-container {
         height: 400px;
+    }
+
+    .calculation-settings {
+        grid-template-columns: 1fr;
+    }
+
+    .tab-button {
+        font-size: 1em;
+        padding: 12px 20px;
     }
 }

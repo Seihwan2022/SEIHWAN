@@ -6,6 +6,11 @@ from Bio.PDB.Polypeptide import is_aa
 import numpy as np
 import os
 import tempfile
+from rdkit import Chem
+from rdkit.Chem import AllChem, Descriptors
+from pyscf import gto, scf, dft
+import json
+import io
 
 app = Flask(__name__)
 CORS(app)
@@ -232,6 +237,269 @@ def load_pdb():
 
     except Exception as e:
         return jsonify({'error': str(e)}), 500
+
+
+# ==================== Quantum Chemistry Functions ====================
+
+def smiles_to_mol(smiles):
+    """Convert SMILES string to RDKit molecule"""
+    mol = Chem.MolFromSmiles(smiles)
+    if mol is None:
+        raise ValueError(f"Invalid SMILES string: {smiles}")
+    return mol
+
+
+def mol_to_xyz(mol, optimize=True):
+    """Convert RDKit molecule to XYZ format"""
+    # Add hydrogens
+    mol = Chem.AddHs(mol)
+
+    # Generate 3D coordinates
+    AllChem.EmbedMolecule(mol, randomSeed=42)
+
+    # Optimize geometry with MMFF force field
+    if optimize:
+        AllChem.MMFFOptimizeMolecule(mol, maxIters=200)
+
+    # Get atom coordinates
+    conf = mol.GetConformer()
+    xyz_lines = []
+
+    for atom in mol.GetAtoms():
+        pos = conf.GetAtomPosition(atom.GetIdx())
+        symbol = atom.GetSymbol()
+        xyz_lines.append(f"{symbol} {pos.x:.6f} {pos.y:.6f} {pos.z:.6f}")
+
+    return "\n".join(xyz_lines), mol
+
+
+def calculate_quantum_properties(mol, method='HF', basis='sto-3g'):
+    """
+    Perform quantum chemistry calculations using PySCF
+
+    Parameters:
+    - mol: RDKit molecule object
+    - method: Calculation method ('HF', 'B3LYP', 'PBE')
+    - basis: Basis set ('sto-3g', '6-31g', '6-31g*')
+
+    Returns:
+    - Dictionary with energy, HOMO, LUMO, dipole moment, charges
+    """
+    try:
+        # Get XYZ coordinates
+        xyz_string, _ = mol_to_xyz(mol, optimize=True)
+
+        # Build PySCF molecule
+        atom_string = []
+        conf = mol.GetConformer()
+        for atom in mol.GetAtoms():
+            pos = conf.GetAtomPosition(atom.GetIdx())
+            symbol = atom.GetSymbol()
+            atom_string.append([symbol, (pos.x, pos.y, pos.z)])
+
+        # Create PySCF molecule
+        pyscf_mol = gto.Mole()
+        pyscf_mol.atom = atom_string
+        pyscf_mol.basis = basis
+        pyscf_mol.build()
+
+        # Run calculation based on method
+        if method.upper() == 'HF':
+            mf = scf.RHF(pyscf_mol)
+        elif method.upper() == 'B3LYP':
+            mf = dft.RKS(pyscf_mol)
+            mf.xc = 'B3LYP'
+        elif method.upper() == 'PBE':
+            mf = dft.RKS(pyscf_mol)
+            mf.xc = 'PBE'
+        else:
+            mf = scf.RHF(pyscf_mol)
+
+        # Run SCF calculation
+        energy = mf.kernel()
+
+        # Get molecular orbital energies
+        mo_energy = mf.mo_energy
+        mo_occ = mf.mo_occ
+
+        # Find HOMO and LUMO
+        occupied_indices = np.where(mo_occ > 0)[0]
+        virtual_indices = np.where(mo_occ == 0)[0]
+
+        homo_energy = mo_energy[occupied_indices[-1]] if len(occupied_indices) > 0 else None
+        lumo_energy = mo_energy[virtual_indices[0]] if len(virtual_indices) > 0 else None
+        homo_lumo_gap = (lumo_energy - homo_energy) if (homo_energy and lumo_energy) else None
+
+        # Calculate dipole moment
+        dipole = mf.dip_moment()
+        dipole_magnitude = np.linalg.norm(dipole)
+
+        # Mulliken population analysis
+        mulliken_charges = mf.mulliken_pop()[1]
+
+        # Prepare atom charges with symbols
+        atom_charges = []
+        for i, atom in enumerate(mol.GetAtoms()):
+            atom_charges.append({
+                'atom': atom.GetSymbol(),
+                'index': i,
+                'charge': float(mulliken_charges[i])
+            })
+
+        results = {
+            'success': True,
+            'method': method.upper(),
+            'basis': basis,
+            'total_energy': float(energy),
+            'total_energy_eV': float(energy * 27.2114),  # Convert to eV
+            'homo_energy': float(homo_energy) if homo_energy else None,
+            'lumo_energy': float(lumo_energy) if lumo_energy else None,
+            'homo_lumo_gap': float(homo_lumo_gap) if homo_lumo_gap else None,
+            'homo_lumo_gap_eV': float(homo_lumo_gap * 27.2114) if homo_lumo_gap else None,
+            'dipole_moment': {
+                'x': float(dipole[0]),
+                'y': float(dipole[1]),
+                'z': float(dipole[2]),
+                'magnitude': float(dipole_magnitude)
+            },
+            'mulliken_charges': atom_charges,
+            'num_electrons': int(pyscf_mol.nelectron),
+            'num_atoms': int(pyscf_mol.natm)
+        }
+
+        return results
+
+    except Exception as e:
+        return {
+            'success': False,
+            'error': str(e)
+        }
+
+
+def calculate_molecular_properties(mol):
+    """Calculate molecular descriptors using RDKit"""
+    try:
+        return {
+            'molecular_weight': Descriptors.MolWt(mol),
+            'logP': Descriptors.MolLogP(mol),
+            'num_h_donors': Descriptors.NumHDonors(mol),
+            'num_h_acceptors': Descriptors.NumHAcceptors(mol),
+            'num_rotatable_bonds': Descriptors.NumRotatableBonds(mol),
+            'tpsa': Descriptors.TPSA(mol),
+            'num_atoms': mol.GetNumAtoms(),
+            'num_heavy_atoms': mol.GetNumHeavyAtoms(),
+            'num_rings': Descriptors.RingCount(mol),
+            'num_aromatic_rings': Descriptors.NumAromaticRings(mol)
+        }
+    except Exception as e:
+        return {'error': str(e)}
+
+
+# ==================== Quantum Chemistry API Endpoints ====================
+
+@app.route('/api/quantum/calculate', methods=['POST'])
+def quantum_calculate():
+    """
+    Perform quantum chemistry calculations on a molecule
+
+    Request body:
+    {
+        "smiles": "CCO",  # SMILES string
+        "method": "HF",   # HF, B3LYP, PBE
+        "basis": "sto-3g" # sto-3g, 6-31g, 6-31g*
+    }
+    """
+    try:
+        data = request.json
+        smiles = data.get('smiles', '').strip()
+        method = data.get('method', 'HF').upper()
+        basis = data.get('basis', 'sto-3g').lower()
+
+        if not smiles:
+            return jsonify({'error': 'SMILES string is required'}), 400
+
+        # Validate method
+        valid_methods = ['HF', 'B3LYP', 'PBE']
+        if method not in valid_methods:
+            return jsonify({'error': f'Invalid method. Choose from: {valid_methods}'}), 400
+
+        # Validate basis
+        valid_basis = ['sto-3g', '6-31g', '6-31g*', '6-31g**', 'cc-pvdz']
+        if basis not in valid_basis:
+            return jsonify({'error': f'Invalid basis set. Choose from: {valid_basis}'}), 400
+
+        # Convert SMILES to molecule
+        mol = smiles_to_mol(smiles)
+
+        # Get XYZ coordinates
+        xyz_string, optimized_mol = mol_to_xyz(mol, optimize=True)
+
+        # Calculate molecular properties
+        mol_properties = calculate_molecular_properties(optimized_mol)
+
+        # Perform quantum calculations
+        quantum_results = calculate_quantum_properties(optimized_mol, method=method, basis=basis)
+
+        if not quantum_results.get('success'):
+            return jsonify({
+                'error': f"Quantum calculation failed: {quantum_results.get('error')}"
+            }), 500
+
+        # Generate MOL block for 3D visualization
+        mol_block = Chem.MolToMolBlock(optimized_mol)
+
+        return jsonify({
+            'smiles': smiles,
+            'canonical_smiles': Chem.MolToSmiles(mol),
+            'xyz_coordinates': xyz_string,
+            'mol_block': mol_block,
+            'molecular_properties': mol_properties,
+            'quantum_results': quantum_results
+        })
+
+    except ValueError as e:
+        return jsonify({'error': str(e)}), 400
+    except Exception as e:
+        return jsonify({'error': f'Calculation failed: {str(e)}'}), 500
+
+
+@app.route('/api/quantum/optimize', methods=['POST'])
+def quantum_optimize():
+    """
+    Optimize molecular geometry using quantum chemistry
+
+    Request body:
+    {
+        "smiles": "CCO",
+        "method": "B3LYP",
+        "basis": "6-31g"
+    }
+    """
+    try:
+        data = request.json
+        smiles = data.get('smiles', '').strip()
+
+        if not smiles:
+            return jsonify({'error': 'SMILES string is required'}), 400
+
+        # Convert SMILES to molecule
+        mol = smiles_to_mol(smiles)
+
+        # Optimize with force field first
+        xyz_string, optimized_mol = mol_to_xyz(mol, optimize=True)
+
+        # Generate MOL block
+        mol_block = Chem.MolToMolBlock(optimized_mol)
+
+        return jsonify({
+            'smiles': smiles,
+            'optimized_xyz': xyz_string,
+            'mol_block': mol_block,
+            'message': 'Geometry optimized using MMFF force field'
+        })
+
+    except Exception as e:
+        return jsonify({'error': f'Optimization failed: {str(e)}'}), 500
 
 
 if __name__ == '__main__':

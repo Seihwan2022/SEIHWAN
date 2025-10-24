@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PDB 구조 및 리간드 상호작용 뷰어</title>
+    <title>분자 양자 계산 및 시각화 뷰어</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <script src="https://3Dmol.csb.pitt.edu/build/3Dmol-min.js"></script>
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
@@ -11,63 +11,162 @@
 <body>
     <div class="container">
         <header>
-            <h1>PDB 구조 및 리간드 상호작용 뷰어</h1>
-            <p>PDB 구조를 다운로드하고 저분자 리간드의 결합 부위 및 상호작용을 3D로 시각화합니다</p>
+            <h1>분자 양자 계산 및 시각화 뷰어</h1>
+            <p>분자 구조를 시각화하고 양자화학 계산을 수행합니다 (Gaussian/GAMESS/Spartan 기능)</p>
         </header>
 
-        <div class="input-section">
-            <div class="input-group">
-                <label for="pdb-input">PDB ID 입력:</label>
-                <input type="text" id="pdb-input" placeholder="예: 1ATP, 3HHR, 6LU7" maxlength="4">
-                <button id="load-btn" onclick="loadPDB()">구조 로드</button>
-            </div>
-            <div id="loading" class="loading hidden">로딩 중...</div>
-            <div id="error-message" class="error-message hidden"></div>
+        <!-- Tab Navigation -->
+        <div class="tab-navigation">
+            <button class="tab-button active" onclick="switchTab('pdb')">PDB 뷰어</button>
+            <button class="tab-button" onclick="switchTab('quantum')">양자 계산</button>
         </div>
 
-        <div class="main-content">
-            <div class="viewer-section">
-                <h2>3D 구조 뷰어</h2>
-                <div id="viewer-container"></div>
-                <div class="viewer-controls">
-                    <button onclick="resetView()">뷰 리셋</button>
-                    <button onclick="toggleSurface()">표면 토글</button>
-                    <button onclick="toggleInteractions()">상호작용 표시</button>
+        <!-- PDB Viewer Tab -->
+        <div id="pdb-tab" class="tab-content active">
+            <div class="input-section">
+                <div class="input-group">
+                    <label for="pdb-input">PDB ID 입력:</label>
+                    <input type="text" id="pdb-input" placeholder="예: 1ATP, 3HHR, 6LU7" maxlength="4">
+                    <button id="load-btn" onclick="loadPDB()">구조 로드</button>
                 </div>
+                <div id="loading" class="loading hidden">로딩 중...</div>
+                <div id="error-message" class="error-message hidden"></div>
             </div>
 
-            <div class="info-section">
-                <div class="ligand-info">
-                    <h2>리간드 정보</h2>
-                    <div id="ligand-list" class="info-content">
-                        <p class="placeholder">PDB ID를 입력하여 구조를 로드하세요</p>
+            <div class="main-content">
+                <div class="viewer-section">
+                    <h2>3D 구조 뷰어</h2>
+                    <div id="viewer-container"></div>
+                    <div class="viewer-controls">
+                        <button onclick="resetView()">뷰 리셋</button>
+                        <button onclick="toggleSurface()">표면 토글</button>
+                        <button onclick="toggleInteractions()">상호작용 표시</button>
                     </div>
                 </div>
 
-                <div class="binding-site-info">
-                    <h2>결합 부위 잔기</h2>
-                    <div id="binding-site-list" class="info-content">
-                        <p class="placeholder">리간드를 선택하면 결합 부위가 표시됩니다</p>
+                <div class="info-section">
+                    <div class="ligand-info">
+                        <h2>리간드 정보</h2>
+                        <div id="ligand-list" class="info-content">
+                            <p class="placeholder">PDB ID를 입력하여 구조를 로드하세요</p>
+                        </div>
+                    </div>
+
+                    <div class="binding-site-info">
+                        <h2>결합 부위 잔기</h2>
+                        <div id="binding-site-list" class="info-content">
+                            <p class="placeholder">리간드를 선택하면 결합 부위가 표시됩니다</p>
+                        </div>
+                    </div>
+
+                    <div class="interaction-info">
+                        <h2>상호작용 분석</h2>
+                        <div id="interaction-list" class="info-content">
+                            <div class="interaction-category">
+                                <h3>수소 결합</h3>
+                                <div id="h-bonds" class="interaction-items"></div>
+                            </div>
+                            <div class="interaction-category">
+                                <h3>소수성 상호작용</h3>
+                                <div id="hydrophobic" class="interaction-items"></div>
+                            </div>
+                            <div class="interaction-category">
+                                <h3>파이-파이 스태킹</h3>
+                                <div id="pi-stacking" class="interaction-items"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Quantum Calculation Tab -->
+        <div id="quantum-tab" class="tab-content">
+            <div class="input-section">
+                <div class="input-group quantum-input">
+                    <label for="smiles-input">SMILES 입력:</label>
+                    <input type="text" id="smiles-input" placeholder="예: CCO (에탄올), c1ccccc1 (벤젠), CC(C)O (이소프로판올)">
+                    <div class="calculation-settings">
+                        <div class="setting-group">
+                            <label for="method-select">계산 방법:</label>
+                            <select id="method-select">
+                                <option value="HF">Hartree-Fock (HF)</option>
+                                <option value="B3LYP" selected>DFT B3LYP</option>
+                                <option value="PBE">DFT PBE</option>
+                            </select>
+                        </div>
+                        <div class="setting-group">
+                            <label for="basis-select">기저함수:</label>
+                            <select id="basis-select">
+                                <option value="sto-3g" selected>STO-3G (빠름)</option>
+                                <option value="6-31g">6-31G</option>
+                                <option value="6-31g*">6-31G*</option>
+                            </select>
+                        </div>
+                    </div>
+                    <button id="calculate-btn" onclick="calculateQuantum()">양자 계산 실행</button>
+                </div>
+                <div id="quantum-loading" class="loading hidden">계산 중... (수 초에서 수 분 소요)</div>
+                <div id="quantum-error" class="error-message hidden"></div>
+            </div>
+
+            <div class="main-content">
+                <div class="viewer-section">
+                    <h2>분자 구조 뷰어</h2>
+                    <div id="quantum-viewer-container"></div>
+                    <div class="viewer-controls">
+                        <button onclick="resetQuantumView()">뷰 리셋</button>
+                        <button onclick="toggleLabels()">원자 번호 표시</button>
+                        <button onclick="toggleCharges()">전하 표시</button>
                     </div>
                 </div>
 
-                <div class="interaction-info">
-                    <h2>상호작용 분석</h2>
-                    <div id="interaction-list" class="info-content">
-                        <div class="interaction-category">
-                            <h3>수소 결합</h3>
-                            <div id="h-bonds" class="interaction-items"></div>
+                <div class="info-section">
+                    <div class="molecular-properties">
+                        <h2>분자 특성</h2>
+                        <div id="molecular-props" class="info-content">
+                            <p class="placeholder">SMILES를 입력하여 분자를 생성하세요</p>
                         </div>
-                        <div class="interaction-category">
-                            <h3>소수성 상호작용</h3>
-                            <div id="hydrophobic" class="interaction-items"></div>
+                    </div>
+
+                    <div class="quantum-results">
+                        <h2>양자 계산 결과</h2>
+                        <div id="quantum-results" class="info-content">
+                            <div class="result-category">
+                                <h3>에너지</h3>
+                                <div id="energy-results" class="result-items"></div>
+                            </div>
+                            <div class="result-category">
+                                <h3>오비탈</h3>
+                                <div id="orbital-results" class="result-items"></div>
+                            </div>
+                            <div class="result-category">
+                                <h3>전기적 특성</h3>
+                                <div id="electric-results" class="result-items"></div>
+                            </div>
                         </div>
-                        <div class="interaction-category">
-                            <h3>파이-파이 스태킹</h3>
-                            <div id="pi-stacking" class="interaction-items"></div>
+                    </div>
+
+                    <div class="charge-distribution">
+                        <h2>Mulliken 전하 분포</h2>
+                        <div id="charge-list" class="info-content">
+                            <p class="placeholder">양자 계산을 실행하면 전하 분포가 표시됩니다</p>
                         </div>
                     </div>
                 </div>
+            </div>
+        </div>
+
+        <!-- Example Molecules Section -->
+        <div class="examples-section">
+            <h3>예제 분자:</h3>
+            <div class="example-buttons">
+                <button onclick="loadExample('CCO', '에탄올')">에탄올</button>
+                <button onclick="loadExample('c1ccccc1', '벤젠')">벤젠</button>
+                <button onclick="loadExample('CC(=O)O', '아세트산')">아세트산</button>
+                <button onclick="loadExample('CC(C)O', '이소프로판올')">이소프로판올</button>
+                <button onclick="loadExample('c1ccc(cc1)O', '페놀')">페놀</button>
+                <button onclick="loadExample('CC(C)(C)O', 'tert-부탄올')">tert-부탄올</button>
             </div>
         </div>
     </div>

@@ -339,6 +339,358 @@ function showError(message) {
     }, 5000);
 }
 
+// ==================== Quantum Chemistry Functions ====================
+
+let quantumViewer;
+let currentQuantumData = null;
+let showingLabels = false;
+let showingCharges = false;
+
+// Switch between tabs
+function switchTab(tabName) {
+    // Hide all tabs
+    document.querySelectorAll('.tab-content').forEach(tab => {
+        tab.classList.remove('active');
+    });
+
+    // Remove active class from all buttons
+    document.querySelectorAll('.tab-button').forEach(btn => {
+        btn.classList.remove('active');
+    });
+
+    // Show selected tab
+    document.getElementById(`${tabName}-tab`).classList.add('active');
+
+    // Activate button
+    event.target.classList.add('active');
+
+    // Initialize quantum viewer if switching to quantum tab
+    if (tabName === 'quantum' && !quantumViewer) {
+        initQuantumViewer();
+    }
+}
+
+// Initialize quantum viewer
+function initQuantumViewer() {
+    const element = $('#quantum-viewer-container');
+    const config = {
+        backgroundColor: '#1a1a1a'
+    };
+    quantumViewer = $3Dmol.createViewer(element, config);
+}
+
+// Calculate quantum properties
+async function calculateQuantum() {
+    const smilesInput = document.getElementById('smiles-input');
+    const smiles = smilesInput.value.trim();
+    const method = document.getElementById('method-select').value;
+    const basis = document.getElementById('basis-select').value;
+
+    if (!smiles) {
+        showQuantumError('SMILES 문자열을 입력하세요');
+        return;
+    }
+
+    // Show loading
+    document.getElementById('quantum-loading').classList.remove('hidden');
+    document.getElementById('quantum-error').classList.add('hidden');
+
+    try {
+        const response = await fetch('/api/quantum/calculate', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                smiles: smiles,
+                method: method,
+                basis: basis
+            })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || '양자 계산에 실패했습니다');
+        }
+
+        currentQuantumData = data;
+        displayQuantumStructure(data);
+        displayMolecularProperties(data.molecular_properties);
+        displayQuantumResults(data.quantum_results);
+        displayChargeDistribution(data.quantum_results.mulliken_charges);
+
+    } catch (error) {
+        showQuantumError(error.message);
+    } finally {
+        document.getElementById('quantum-loading').classList.add('hidden');
+    }
+}
+
+// Display quantum structure in 3D viewer
+function displayQuantumStructure(data) {
+    if (!quantumViewer) {
+        initQuantumViewer();
+    }
+
+    quantumViewer.clear();
+
+    // Add molecule from MOL block
+    quantumViewer.addModel(data.mol_block, "mol");
+
+    // Style molecule
+    quantumViewer.setStyle({}, {
+        stick: {
+            radius: 0.15,
+            colorscheme: 'Jmol'
+        },
+        sphere: {
+            radius: 0.3,
+            colorscheme: 'Jmol'
+        }
+    });
+
+    quantumViewer.zoomTo();
+    quantumViewer.render();
+}
+
+// Display molecular properties
+function displayMolecularProperties(props) {
+    const propsDiv = document.getElementById('molecular-props');
+
+    if (!props) {
+        propsDiv.innerHTML = '<p class="placeholder">분자 특성을 계산할 수 없습니다</p>';
+        return;
+    }
+
+    propsDiv.innerHTML = `
+        <div class="property-item">
+            <span class="label">분자량</span>
+            <span class="value">${props.molecular_weight.toFixed(2)} g/mol</span>
+        </div>
+        <div class="property-item">
+            <span class="label">LogP (친유성)</span>
+            <span class="value">${props.logP.toFixed(2)}</span>
+        </div>
+        <div class="property-item">
+            <span class="label">수소 결합 공여체</span>
+            <span class="value">${props.num_h_donors}</span>
+        </div>
+        <div class="property-item">
+            <span class="label">수소 결합 수용체</span>
+            <span class="value">${props.num_h_acceptors}</span>
+        </div>
+        <div class="property-item">
+            <span class="label">회전 가능 결합</span>
+            <span class="value">${props.num_rotatable_bonds}</span>
+        </div>
+        <div class="property-item">
+            <span class="label">TPSA (극성 표면적)</span>
+            <span class="value">${props.tpsa.toFixed(2)} Ų</span>
+        </div>
+        <div class="property-item">
+            <span class="label">총 원자 수</span>
+            <span class="value">${props.num_atoms}</span>
+        </div>
+        <div class="property-item">
+            <span class="label">중원자 수</span>
+            <span class="value">${props.num_heavy_atoms}</span>
+        </div>
+        <div class="property-item">
+            <span class="label">고리 개수</span>
+            <span class="value">${props.num_rings}</span>
+        </div>
+        <div class="property-item">
+            <span class="label">방향족 고리</span>
+            <span class="value">${props.num_aromatic_rings}</span>
+        </div>
+    `;
+}
+
+// Display quantum calculation results
+function displayQuantumResults(results) {
+    if (!results || !results.success) {
+        document.getElementById('energy-results').innerHTML = '<p class="placeholder">계산 실패</p>';
+        return;
+    }
+
+    // Energy results
+    const energyDiv = document.getElementById('energy-results');
+    energyDiv.innerHTML = `
+        <div class="result-item">
+            <span class="label">계산 방법</span>
+            <span class="value">${results.method} / ${results.basis}</span>
+        </div>
+        <div class="result-item">
+            <span class="label">총 에너지</span>
+            <span class="value">${results.total_energy.toFixed(6)} Hartree</span>
+        </div>
+        <div class="result-item">
+            <span class="label">총 에너지 (eV)</span>
+            <span class="value">${results.total_energy_eV.toFixed(4)} eV</span>
+        </div>
+        <div class="result-item">
+            <span class="label">전자 수</span>
+            <span class="value">${results.num_electrons}</span>
+        </div>
+    `;
+
+    // Orbital results
+    const orbitalDiv = document.getElementById('orbital-results');
+    if (results.homo_energy && results.lumo_energy) {
+        orbitalDiv.innerHTML = `
+            <div class="result-item">
+                <span class="label">HOMO 에너지</span>
+                <span class="value">${results.homo_energy.toFixed(4)} Hartree</span>
+            </div>
+            <div class="result-item">
+                <span class="label">LUMO 에너지</span>
+                <span class="value">${results.lumo_energy.toFixed(4)} Hartree</span>
+            </div>
+            <div class="result-item">
+                <span class="label">HOMO-LUMO 갭</span>
+                <span class="value">${results.homo_lumo_gap.toFixed(4)} Hartree</span>
+            </div>
+            <div class="result-item">
+                <span class="label">HOMO-LUMO 갭 (eV)</span>
+                <span class="value">${results.homo_lumo_gap_eV.toFixed(4)} eV</span>
+            </div>
+        `;
+    } else {
+        orbitalDiv.innerHTML = '<p class="placeholder">오비탈 정보 없음</p>';
+    }
+
+    // Electric properties
+    const electricDiv = document.getElementById('electric-results');
+    electricDiv.innerHTML = `
+        <div class="result-item">
+            <span class="label">쌍극자 모멘트 (X)</span>
+            <span class="value">${results.dipole_moment.x.toFixed(4)} Debye</span>
+        </div>
+        <div class="result-item">
+            <span class="label">쌍극자 모멘트 (Y)</span>
+            <span class="value">${results.dipole_moment.y.toFixed(4)} Debye</span>
+        </div>
+        <div class="result-item">
+            <span class="label">쌍극자 모멘트 (Z)</span>
+            <span class="value">${results.dipole_moment.z.toFixed(4)} Debye</span>
+        </div>
+        <div class="result-item">
+            <span class="label">쌍극자 모멘트 (크기)</span>
+            <span class="value">${results.dipole_moment.magnitude.toFixed(4)} Debye</span>
+        </div>
+    `;
+}
+
+// Display charge distribution
+function displayChargeDistribution(charges) {
+    const chargeDiv = document.getElementById('charge-list');
+
+    if (!charges || charges.length === 0) {
+        chargeDiv.innerHTML = '<p class="placeholder">전하 분포 정보 없음</p>';
+        return;
+    }
+
+    chargeDiv.innerHTML = '';
+
+    charges.forEach(chargeData => {
+        const chargeItem = document.createElement('div');
+        chargeItem.className = 'charge-item';
+
+        const charge = chargeData.charge;
+        let chargeClass = 'charge-neutral';
+        if (charge > 0.1) chargeClass = 'charge-positive';
+        else if (charge < -0.1) chargeClass = 'charge-negative';
+
+        chargeItem.innerHTML = `
+            <span class="atom-info">${chargeData.atom}${chargeData.index}</span>
+            <span class="charge-value ${chargeClass}">${charge.toFixed(4)} e</span>
+        `;
+
+        chargeDiv.appendChild(chargeItem);
+    });
+}
+
+// Reset quantum view
+function resetQuantumView() {
+    if (quantumViewer && currentQuantumData) {
+        quantumViewer.zoomTo();
+        quantumViewer.render();
+    }
+}
+
+// Toggle atom labels
+function toggleLabels() {
+    if (!quantumViewer || !currentQuantumData) return;
+
+    showingLabels = !showingLabels;
+
+    if (showingLabels) {
+        quantumViewer.addPropertyLabels("index", {}, {
+            fontColor: 'white',
+            fontSize: 14,
+            showBackground: true,
+            backgroundColor: 'black'
+        });
+    } else {
+        quantumViewer.removeAllLabels();
+    }
+
+    quantumViewer.render();
+}
+
+// Toggle charge labels
+function toggleCharges() {
+    if (!quantumViewer || !currentQuantumData) return;
+
+    showingCharges = !showingCharges;
+
+    if (showingCharges && currentQuantumData.quantum_results.mulliken_charges) {
+        // Create charge labels
+        const charges = currentQuantumData.quantum_results.mulliken_charges;
+        quantumViewer.removeAllLabels();
+
+        charges.forEach(chargeData => {
+            quantumViewer.addLabel(chargeData.charge.toFixed(2), {
+                index: chargeData.index
+            }, {
+                fontColor: chargeData.charge > 0 ? 'red' : 'blue',
+                fontSize: 12,
+                showBackground: true,
+                backgroundColor: 'white'
+            });
+        });
+    } else {
+        quantumViewer.removeAllLabels();
+    }
+
+    quantumViewer.render();
+}
+
+// Load example molecule
+function loadExample(smiles, name) {
+    // Switch to quantum tab
+    const quantumTab = document.querySelector('.tab-button:nth-child(2)');
+    quantumTab.click();
+
+    // Set SMILES input
+    document.getElementById('smiles-input').value = smiles;
+
+    // Optional: Auto-calculate
+    // calculateQuantum();
+}
+
+// Show quantum error
+function showQuantumError(message) {
+    const errorDiv = document.getElementById('quantum-error');
+    errorDiv.textContent = message;
+    errorDiv.classList.remove('hidden');
+
+    setTimeout(() => {
+        errorDiv.classList.add('hidden');
+    }, 5000);
+}
+
 // Initialize on page load
 document.addEventListener('DOMContentLoaded', () => {
     initViewer();
@@ -347,6 +699,13 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('pdb-input').addEventListener('keypress', (e) => {
         if (e.key === 'Enter') {
             loadPDB();
+        }
+    });
+
+    // Allow Enter key to calculate quantum
+    document.getElementById('smiles-input').addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') {
+            calculateQuantum();
         }
     });
 });
