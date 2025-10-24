@@ -297,3 +297,458 @@ header p {
         height: 400px;
     }
 }
+
+/* ============================================================================
+   Molecular Generator Styles
+   ============================================================================ */
+
+/* Tab Navigation */
+.tab-navigation {
+    display: flex;
+    background: #f8f9fa;
+    border-bottom: 2px solid #e9ecef;
+    padding: 0 30px;
+}
+
+.tab-button {
+    padding: 15px 30px;
+    background: transparent;
+    border: none;
+    border-bottom: 3px solid transparent;
+    font-size: 1.1em;
+    font-weight: 600;
+    color: #6c757d;
+    cursor: pointer;
+    transition: all 0.3s;
+}
+
+.tab-button:hover {
+    color: #667eea;
+}
+
+.tab-button.active {
+    color: #667eea;
+    border-bottom-color: #667eea;
+}
+
+/* Tab Content */
+.tab-content {
+    display: none;
+    padding: 30px;
+}
+
+.tab-content.active {
+    display: block;
+}
+
+/* Generator Controls */
+.generator-controls {
+    background: #f8f9fa;
+    padding: 30px;
+    border-radius: 10px;
+    margin-bottom: 30px;
+}
+
+.generator-controls h2 {
+    color: #495057;
+    margin-bottom: 20px;
+    font-size: 1.8em;
+}
+
+.control-group {
+    margin-bottom: 20px;
+}
+
+.control-group label {
+    display: block;
+    font-weight: 600;
+    color: #495057;
+    margin-bottom: 8px;
+}
+
+.control-group input,
+.control-group select {
+    width: 100%;
+    padding: 12px;
+    border: 2px solid #dee2e6;
+    border-radius: 8px;
+    font-size: 1em;
+    transition: border-color 0.3s;
+}
+
+.control-group input:focus,
+.control-group select:focus {
+    outline: none;
+    border-color: #667eea;
+}
+
+.control-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 20px;
+    margin-bottom: 20px;
+}
+
+/* Action Buttons */
+.action-buttons {
+    display: flex;
+    gap: 15px;
+    margin-top: 30px;
+}
+
+.primary-button,
+.secondary-button {
+    padding: 15px 30px;
+    border: none;
+    border-radius: 8px;
+    font-size: 1.1em;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s;
+}
+
+.primary-button {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+}
+
+.primary-button:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+}
+
+.secondary-button {
+    background: white;
+    color: #667eea;
+    border: 2px solid #667eea;
+}
+
+.secondary-button:hover {
+    background: #667eea;
+    color: white;
+}
+
+.primary-button:disabled,
+.secondary-button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+}
+
+/* Results Section */
+.results-section {
+    margin-top: 30px;
+}
+
+.results-section h2 {
+    color: #495057;
+    margin-bottom: 20px;
+    font-size: 1.8em;
+}
+
+/* Molecule Grid */
+.molecule-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
+    gap: 20px;
+}
+
+/* Molecule Card */
+.molecule-card {
+    background: white;
+    border: 2px solid #e9ecef;
+    border-radius: 10px;
+    padding: 20px;
+    transition: all 0.3s;
+}
+
+.molecule-card:hover {
+    border-color: #667eea;
+    box-shadow: 0 5px 20px rgba(102, 126, 234, 0.2);
+    transform: translateY(-2px);
+}
+
+.molecule-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 15px;
+    padding-bottom: 15px;
+    border-bottom: 2px solid #e9ecef;
+}
+
+.molecule-header h3 {
+    color: #495057;
+    font-size: 1.3em;
+}
+
+.combined-score {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+}
+
+.score-label {
+    font-size: 0.9em;
+    color: #6c757d;
+}
+
+.score-value {
+    font-size: 1.5em;
+    font-weight: 700;
+    color: #667eea;
+}
+
+/* Molecule SMILES */
+.molecule-smiles {
+    background: #f8f9fa;
+    padding: 15px;
+    border-radius: 8px;
+    margin-bottom: 15px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.molecule-smiles code {
+    flex: 1;
+    font-family: 'Courier New', monospace;
+    font-size: 0.9em;
+    color: #495057;
+    word-break: break-all;
+}
+
+.copy-btn {
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    font-size: 1.2em;
+    padding: 5px;
+    transition: transform 0.2s;
+}
+
+.copy-btn:hover {
+    transform: scale(1.2);
+}
+
+/* Molecule Scores */
+.molecule-scores {
+    margin-bottom: 15px;
+}
+
+.score-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.score-item .score-label {
+    min-width: 100px;
+    font-weight: 600;
+    color: #495057;
+}
+
+.score-bar {
+    flex: 1;
+    height: 20px;
+    background: #e9ecef;
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+.score-fill {
+    height: 100%;
+    border-radius: 10px;
+    transition: width 0.5s ease;
+}
+
+.score-fill.good {
+    background: linear-gradient(90deg, #51cf66, #37b24d);
+}
+
+.score-fill.ok {
+    background: linear-gradient(90deg, #ffd43b, #fab005);
+}
+
+.score-fill.poor {
+    background: linear-gradient(90deg, #ff8787, #fa5252);
+}
+
+.score-fill.safe {
+    background: linear-gradient(90deg, #51cf66, #37b24d);
+}
+
+.score-fill.warning {
+    background: linear-gradient(90deg, #ffd43b, #fab005);
+}
+
+.score-item .score-value {
+    min-width: 60px;
+    text-align: right;
+    font-weight: 600;
+    color: #495057;
+}
+
+/* Molecule Status */
+.molecule-status {
+    margin-bottom: 15px;
+}
+
+.status-badge {
+    display: inline-block;
+    padding: 8px 15px;
+    border-radius: 5px;
+    font-weight: 600;
+    font-size: 0.9em;
+}
+
+.status-badge.safe {
+    background: #d3f9d8;
+    color: #2b8a3e;
+}
+
+.status-badge.warning {
+    background: #fff3bf;
+    color: #e67700;
+}
+
+/* Molecule Details */
+.molecule-details {
+    text-align: center;
+}
+
+.details-btn {
+    padding: 10px 20px;
+    background: white;
+    color: #667eea;
+    border: 2px solid #667eea;
+    border-radius: 8px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s;
+}
+
+.details-btn:hover {
+    background: #667eea;
+    color: white;
+}
+
+/* Evaluation Card */
+.evaluation-card {
+    background: white;
+    border: 2px solid #e9ecef;
+    border-radius: 10px;
+    padding: 30px;
+    max-width: 1000px;
+}
+
+.evaluation-card h2 {
+    color: #495057;
+    margin-bottom: 20px;
+    font-size: 2em;
+}
+
+.eval-smiles {
+    background: #f8f9fa;
+    padding: 15px;
+    border-radius: 8px;
+    margin-bottom: 20px;
+}
+
+.eval-smiles code {
+    font-family: 'Courier New', monospace;
+    font-size: 1.1em;
+    color: #495057;
+    word-break: break-all;
+}
+
+.eval-overall {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    padding: 20px;
+    border-radius: 8px;
+    margin-bottom: 30px;
+    text-align: center;
+}
+
+.eval-overall h3 {
+    font-size: 1.8em;
+    margin-bottom: 10px;
+}
+
+.recommendation {
+    font-size: 1.1em;
+    opacity: 0.95;
+}
+
+.eval-section {
+    margin-bottom: 30px;
+}
+
+.eval-section h3 {
+    color: #667eea;
+    margin-bottom: 20px;
+    font-size: 1.5em;
+    border-bottom: 2px solid #667eea;
+    padding-bottom: 10px;
+}
+
+.eval-category {
+    background: #f8f9fa;
+    padding: 20px;
+    border-radius: 8px;
+    margin-bottom: 20px;
+}
+
+.eval-category h4 {
+    color: #495057;
+    margin-bottom: 15px;
+    font-size: 1.2em;
+}
+
+.eval-category ul {
+    list-style: none;
+    padding-left: 0;
+}
+
+.eval-category li {
+    padding: 8px 0;
+    border-bottom: 1px solid #dee2e6;
+}
+
+.eval-category li:last-child {
+    border-bottom: none;
+}
+
+.no-results {
+    text-align: center;
+    color: #6c757d;
+    font-style: italic;
+    padding: 40px;
+    font-size: 1.1em;
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+    .molecule-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .control-row {
+        grid-template-columns: 1fr;
+    }
+
+    .action-buttons {
+        flex-direction: column;
+    }
+
+    .tab-navigation {
+        padding: 0 15px;
+    }
+
+    .tab-button {
+        padding: 12px 15px;
+        font-size: 1em;
+    }
+}

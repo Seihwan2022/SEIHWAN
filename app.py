@@ -7,8 +7,37 @@ import numpy as np
 import os
 import tempfile
 
+# Import molecular generation modules
+from patent_avoidance_ai import PatentAvoidanceAI
+from admet_predictor import ADMETPredictor
+from patent_checker import PatentChecker, create_sample_patent_database
+
 app = Flask(__name__)
 CORS(app)
+
+# Initialize AI systems
+patent_ai = None
+admet_predictor = None
+patent_checker = None
+
+def initialize_ai_systems():
+    """Initialize AI systems lazily"""
+    global patent_ai, admet_predictor, patent_checker
+
+    if patent_ai is None:
+        # Create sample patent database if it doesn't exist
+        if not os.path.exists("patent_database.json"):
+            print("Creating sample patent database...")
+            create_sample_patent_database()
+
+        patent_ai = PatentAvoidanceAI(
+            patent_db_path="patent_database.json",
+            similarity_threshold=0.85,
+            min_admet_score=0.6
+        )
+        admet_predictor = patent_ai.admet_predictor
+        patent_checker = patent_ai.patent_checker
+        print("AI systems initialized successfully")
 
 # Create directory for storing PDB files
 PDB_DIR = "pdb_files"
@@ -174,6 +203,188 @@ def detect_interactions(ligand_residue, binding_residues):
 def index():
     """Render main page"""
     return render_template('index.html')
+
+
+# ==============================================================================
+# Molecular Generation API Endpoints
+# ==============================================================================
+
+@app.route('/api/generate_molecules', methods=['POST'])
+def generate_molecules():
+    """Generate novel patent-avoiding molecules with good ADMET properties"""
+    try:
+        initialize_ai_systems()
+
+        data = request.json
+        template_smiles = data.get('template_smiles', None)
+        num_molecules = data.get('num_molecules', 10)
+        similarity_threshold = data.get('similarity_threshold', 0.85)
+        min_admet_score = data.get('min_admet_score', 0.6)
+        optimize_for = data.get('optimize_for', 'both')  # 'admet', 'patent', or 'both'
+
+        # Validate inputs
+        if num_molecules < 1 or num_molecules > 50:
+            return jsonify({'error': 'num_molecules must be between 1 and 50'}), 400
+
+        if similarity_threshold < 0 or similarity_threshold > 1:
+            return jsonify({'error': 'similarity_threshold must be between 0 and 1'}), 400
+
+        # Update AI settings
+        patent_ai.similarity_threshold = similarity_threshold
+        patent_ai.min_admet_score = min_admet_score
+
+        # Generate molecules
+        results = patent_ai.generate_novel_molecules(
+            template_smiles=template_smiles,
+            num_candidates=num_molecules * 10,
+            num_final=num_molecules,
+            optimize_for=optimize_for
+        )
+
+        return jsonify({
+            'success': True,
+            'molecules': results,
+            'count': len(results),
+            'parameters': {
+                'template_smiles': template_smiles,
+                'similarity_threshold': similarity_threshold,
+                'min_admet_score': min_admet_score,
+                'optimize_for': optimize_for
+            }
+        })
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/optimize_molecule', methods=['POST'])
+def optimize_molecule():
+    """Optimize a molecule to avoid patents and improve ADMET"""
+    try:
+        initialize_ai_systems()
+
+        data = request.json
+        smiles = data.get('smiles', '').strip()
+        num_variants = data.get('num_variants', 50)
+        num_final = data.get('num_final', 5)
+
+        if not smiles:
+            return jsonify({'error': 'SMILES is required'}), 400
+
+        if num_variants < 1 or num_variants > 100:
+            return jsonify({'error': 'num_variants must be between 1 and 100'}), 400
+
+        # Optimize molecule
+        results = patent_ai.optimize_molecule(
+            smiles=smiles,
+            num_variants=num_variants,
+            num_final=num_final
+        )
+
+        return jsonify({
+            'success': True,
+            'original_smiles': smiles,
+            'optimized_molecules': results,
+            'count': len(results)
+        })
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/evaluate_molecule', methods=['POST'])
+def evaluate_molecule():
+    """Evaluate a single molecule for ADMET and patent similarity"""
+    try:
+        initialize_ai_systems()
+
+        data = request.json
+        smiles = data.get('smiles', '').strip()
+
+        if not smiles:
+            return jsonify({'error': 'SMILES is required'}), 400
+
+        # Evaluate molecule
+        result = patent_ai.evaluate_molecule(smiles)
+
+        return jsonify({
+            'success': True,
+            'evaluation': result
+        })
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/predict_admet', methods=['POST'])
+def predict_admet():
+    """Predict ADMET properties for a molecule"""
+    try:
+        initialize_ai_systems()
+
+        data = request.json
+        smiles = data.get('smiles', '').strip()
+
+        if not smiles:
+            return jsonify({'error': 'SMILES is required'}), 400
+
+        # Predict ADMET
+        result = admet_predictor.predict_all(smiles)
+
+        return jsonify({
+            'success': True,
+            'admet': result
+        })
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/check_patent', methods=['POST'])
+def check_patent():
+    """Check patent similarity for a molecule"""
+    try:
+        initialize_ai_systems()
+
+        data = request.json
+        smiles = data.get('smiles', '').strip()
+        similarity_threshold = data.get('similarity_threshold', 0.85)
+
+        if not smiles:
+            return jsonify({'error': 'SMILES is required'}), 400
+
+        # Check patent similarity
+        result = patent_checker.check_similarity(smiles, similarity_threshold)
+
+        return jsonify({
+            'success': True,
+            'patent_check': result
+        })
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/patent_stats', methods=['GET'])
+def get_patent_stats():
+    """Get patent database statistics"""
+    try:
+        initialize_ai_systems()
+
+        stats = patent_checker.get_statistics()
+
+        return jsonify({
+            'success': True,
+            'statistics': stats
+        })
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+# ==============================================================================
+# PDB Analysis API Endpoints (Original)
+# ==============================================================================
 
 
 @app.route('/api/load_pdb', methods=['POST'])

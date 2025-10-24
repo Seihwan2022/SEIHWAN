@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PDB 구조 및 리간드 상호작용 뷰어</title>
+    <title>특허 회피 분자 생성형 AI & PDB 뷰어</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <script src="https://3Dmol.csb.pitt.edu/build/3Dmol-min.js"></script>
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
@@ -11,60 +11,120 @@
 <body>
     <div class="container">
         <header>
-            <h1>PDB 구조 및 리간드 상호작용 뷰어</h1>
-            <p>PDB 구조를 다운로드하고 저분자 리간드의 결합 부위 및 상호작용을 3D로 시각화합니다</p>
+            <h1>특허 회피 분자 생성형 AI & PDB 뷰어</h1>
+            <p>ADMET 특성을 고려하여 특허를 회피하는 신규 분자를 생성하고, PDB 구조를 시각화합니다</p>
         </header>
 
-        <div class="input-section">
-            <div class="input-group">
-                <label for="pdb-input">PDB ID 입력:</label>
-                <input type="text" id="pdb-input" placeholder="예: 1ATP, 3HHR, 6LU7" maxlength="4">
-                <button id="load-btn" onclick="loadPDB()">구조 로드</button>
-            </div>
-            <div id="loading" class="loading hidden">로딩 중...</div>
-            <div id="error-message" class="error-message hidden"></div>
+        <!-- Tab Navigation -->
+        <div class="tab-navigation">
+            <button class="tab-button active" onclick="switchTab('generator')">분자 생성 AI</button>
+            <button class="tab-button" onclick="switchTab('pdb-viewer')">PDB 뷰어</button>
         </div>
 
-        <div class="main-content">
-            <div class="viewer-section">
-                <h2>3D 구조 뷰어</h2>
-                <div id="viewer-container"></div>
-                <div class="viewer-controls">
-                    <button onclick="resetView()">뷰 리셋</button>
-                    <button onclick="toggleSurface()">표면 토글</button>
-                    <button onclick="toggleInteractions()">상호작용 표시</button>
+        <!-- Molecular Generator Tab -->
+        <div id="generator-tab" class="tab-content active">
+            <div class="generator-controls">
+                <h2>분자 생성 설정</h2>
+                <div class="control-group">
+                    <label for="template-smiles">템플릿 SMILES (선택사항):</label>
+                    <input type="text" id="template-smiles" placeholder="예: CC(=O)Oc1ccccc1C(=O)O (아스피린)">
+                    <button onclick="evaluateMolecule()">분자 평가</button>
                 </div>
+
+                <div class="control-row">
+                    <div class="control-group">
+                        <label for="num-molecules">생성할 분자 수:</label>
+                        <input type="number" id="num-molecules" value="10" min="1" max="50">
+                    </div>
+
+                    <div class="control-group">
+                        <label for="similarity-threshold">특허 유사성 임계값:</label>
+                        <input type="number" id="similarity-threshold" value="0.85" min="0" max="1" step="0.05">
+                    </div>
+
+                    <div class="control-group">
+                        <label for="min-admet">최소 ADMET 점수:</label>
+                        <input type="number" id="min-admet" value="0.6" min="0" max="1" step="0.1">
+                    </div>
+
+                    <div class="control-group">
+                        <label for="optimize-for">최적화 목표:</label>
+                        <select id="optimize-for">
+                            <option value="both">균형 (ADMET + 특허)</option>
+                            <option value="admet">ADMET 우선</option>
+                            <option value="patent">특허 회피 우선</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="action-buttons">
+                    <button id="generate-btn" onclick="generateMolecules()" class="primary-button">분자 생성</button>
+                    <button id="optimize-btn" onclick="optimizeMolecule()" class="secondary-button">분자 최적화</button>
+                </div>
+
+                <div id="gen-loading" class="loading hidden">생성 중... 잠시만 기다려주세요</div>
+                <div id="gen-error" class="error-message hidden"></div>
             </div>
 
-            <div class="info-section">
-                <div class="ligand-info">
-                    <h2>리간드 정보</h2>
-                    <div id="ligand-list" class="info-content">
-                        <p class="placeholder">PDB ID를 입력하여 구조를 로드하세요</p>
+            <div id="results-section" class="results-section hidden">
+                <h2>생성된 분자</h2>
+                <div id="molecule-results" class="molecule-grid"></div>
+            </div>
+        </div>
+
+        <!-- PDB Viewer Tab -->
+        <div id="pdb-viewer-tab" class="tab-content">
+            <div class="input-section">
+                <div class="input-group">
+                    <label for="pdb-input">PDB ID 입력:</label>
+                    <input type="text" id="pdb-input" placeholder="예: 1ATP, 3HHR, 6LU7" maxlength="4">
+                    <button id="load-btn" onclick="loadPDB()">구조 로드</button>
+                </div>
+                <div id="loading" class="loading hidden">로딩 중...</div>
+                <div id="error-message" class="error-message hidden"></div>
+            </div>
+
+            <div class="main-content">
+                <div class="viewer-section">
+                    <h2>3D 구조 뷰어</h2>
+                    <div id="viewer-container"></div>
+                    <div class="viewer-controls">
+                        <button onclick="resetView()">뷰 리셋</button>
+                        <button onclick="toggleSurface()">표면 토글</button>
+                        <button onclick="toggleInteractions()">상호작용 표시</button>
                     </div>
                 </div>
 
-                <div class="binding-site-info">
-                    <h2>결합 부위 잔기</h2>
-                    <div id="binding-site-list" class="info-content">
-                        <p class="placeholder">리간드를 선택하면 결합 부위가 표시됩니다</p>
+                <div class="info-section">
+                    <div class="ligand-info">
+                        <h2>리간드 정보</h2>
+                        <div id="ligand-list" class="info-content">
+                            <p class="placeholder">PDB ID를 입력하여 구조를 로드하세요</p>
+                        </div>
                     </div>
-                </div>
 
-                <div class="interaction-info">
-                    <h2>상호작용 분석</h2>
-                    <div id="interaction-list" class="info-content">
-                        <div class="interaction-category">
-                            <h3>수소 결합</h3>
-                            <div id="h-bonds" class="interaction-items"></div>
+                    <div class="binding-site-info">
+                        <h2>결합 부위 잔기</h2>
+                        <div id="binding-site-list" class="info-content">
+                            <p class="placeholder">리간드를 선택하면 결합 부위가 표시됩니다</p>
                         </div>
-                        <div class="interaction-category">
-                            <h3>소수성 상호작용</h3>
-                            <div id="hydrophobic" class="interaction-items"></div>
-                        </div>
-                        <div class="interaction-category">
-                            <h3>파이-파이 스태킹</h3>
-                            <div id="pi-stacking" class="interaction-items"></div>
+                    </div>
+
+                    <div class="interaction-info">
+                        <h2>상호작용 분석</h2>
+                        <div id="interaction-list" class="info-content">
+                            <div class="interaction-category">
+                                <h3>수소 결합</h3>
+                                <div id="h-bonds" class="interaction-items"></div>
+                            </div>
+                            <div class="interaction-category">
+                                <h3>소수성 상호작용</h3>
+                                <div id="hydrophobic" class="interaction-items"></div>
+                            </div>
+                            <div class="interaction-category">
+                                <h3>파이-파이 스태킹</h3>
+                                <div id="pi-stacking" class="interaction-items"></div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -73,5 +133,6 @@
     </div>
 
     <script src="{{ url_for('static', filename='js/viewer.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/generator.js') }}"></script>
 </body>
 </html>

@@ -4,3 +4,17 @@ biopython==1.83
 numpy==1.26.3
 scipy==1.11.4
 flask-cors==4.0.0
+
+# Cheminformatics and Molecular Generation
+rdkit==2023.9.4
+pandas==2.1.4
+scikit-learn==1.3.2
+
+# Deep Learning for Molecular Generation
+tensorflow==2.15.0
+
+# ADMET Prediction
+mordred==1.2.0
+
+# Model Serialization
+joblib==1.3.2

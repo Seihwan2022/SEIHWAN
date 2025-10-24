@@ -1,8 +1,17 @@
-# PDB 구조 및 리간드 상호작용 뷰어
+# 특허 회피 분자 생성형 AI & PDB 뷰어
 
-PDB 구조를 다운로드하고 저분자 리간드(ligand)의 결합 부위 및 상호작용을 3D로 시각화하는 웹 애플리케이션입니다.
+ADMET 특성을 복합적으로 고려하여 특허를 회피하는 신규 화합물을 생성하는 생성형 AI와 PDB 구조 시각화 도구를 통합한 웹 애플리케이션입니다.
 
 ## 주요 기능
+
+### 🧬 특허 회피 분자 생성형 AI (Patent-Avoidance Molecular Generative AI)
+- **분자 생성**: Fragment-based, Scaffold Hopping, Bioisosteric Replacement
+- **ADMET 예측**: 흡수, 분포, 대사, 배설, 독성 종합 평가
+- **특허 유사성 검사**: Tanimoto coefficient 기반 특허 회피 분석
+- **다목적 최적화**: ADMET와 특허 회피를 동시 최적화
+- 자세한 내용은 [README_PATENT_AI.md](README_PATENT_AI.md) 참조
+
+### 🔬 PDB 구조 및 리간드 상호작용 뷰어
 
 - **PDB 구조 다운로드**: RCSB PDB 데이터베이스에서 구조 파일 자동 다운로드
 - **리간드 탐지**: PDB 구조 내 저분자 리간드 자동 식별
@@ -134,18 +143,25 @@ PDB 구조를 로드하고 리간드 상호작용을 분석합니다.
 
 ```
 SEIHWAN/
-├── app.py                 # Flask 백엔드 메인 파일
-├── requirements.txt       # Python 의존성
-├── .gitignore            # Git 무시 파일 목록
-├── README.md             # 프로젝트 문서
+├── app.py                      # Flask 백엔드 (PDB 뷰어 + 분자 생성 API)
+├── molecular_generator.py      # 분자 생성 모듈
+├── admet_predictor.py         # ADMET 예측 모듈
+├── patent_checker.py          # 특허 유사성 검사 모듈
+├── patent_avoidance_ai.py     # 통합 AI 시스템
+├── patent_database.json       # 특허 분자 데이터베이스 (자동 생성)
+├── requirements.txt           # Python 의존성
+├── .gitignore                # Git 무시 파일 목록
+├── README.md                 # 프로젝트 메인 문서
+├── README_PATENT_AI.md       # 특허 회피 AI 상세 문서
 ├── templates/
-│   └── index.html        # 메인 HTML 페이지
+│   └── index.html            # 메인 HTML 페이지 (탭 인터페이스)
 ├── static/
 │   ├── css/
-│   │   └── style.css     # 스타일시트
+│   │   └── style.css        # 통합 스타일시트
 │   └── js/
-│       └── viewer.js     # 3D 뷰어 및 클라이언트 로직
-└── pdb_files/            # 다운로드된 PDB 파일 저장 (자동 생성)
+│       ├── viewer.js        # PDB 3D 뷰어 로직
+│       └── generator.js     # 분자 생성 인터페이스
+└── pdb_files/                # 다운로드된 PDB 파일 저장 (자동 생성)
 ```
 
 ## 주요 기능 설명
@@ -242,8 +258,19 @@ MIT License
 
 ## 개발자
 
-Claude Code - PDB Interaction Viewer
+Claude Code - Patent-Avoidance Molecular AI & PDB Viewer
 
 ## 버전
 
-1.0.0 - 초기 릴리스
+**2.0.0** (2025-10-24)
+- ✨ 특허 회피 분자 생성형 AI 추가
+- ✨ ADMET 예측 시스템 구축
+- ✨ 특허 유사성 검사 기능
+- ✨ 다목적 최적화 알고리즘
+- 🎨 탭 기반 인터페이스로 UI 개선
+- 📚 API 엔드포인트 확장
+
+**1.0.0** (2025-01-XX)
+- 🎉 초기 릴리스 (PDB 구조 뷰어)
+- 🔬 리간드 상호작용 분석
+- 🎨 3D 시각화
