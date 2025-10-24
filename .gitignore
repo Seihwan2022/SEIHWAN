@@ -21,12 +21,36 @@ wheels/
 *.egg-info/
 .installed.cfg
 *.egg
+
+# Environment variables
 .env
 .venv
+.env.local
+
+# Flask
 instance/
 .webassets-cache
+
+# Testing
 .pytest_cache/
 .coverage
 htmlcov/
+
+# Logs
 *.log
+
+# Application data
 pdb_files/
+cache/
+vector_db/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
