@@ -7,8 +7,16 @@ import numpy as np
 import os
 import tempfile
 
+# Import hybrid model components
+from hybrid_model import HybridAffinityPredictor
+from fep_calculator import FEPCalculator, estimate_binding_affinity_from_interactions
+
 app = Flask(__name__)
 CORS(app)
+
+# Initialize hybrid predictor
+hybrid_predictor = HybridAffinityPredictor()
+fep_calculator = FEPCalculator()
 
 # Create directory for storing PDB files
 PDB_DIR = "pdb_files"
@@ -231,6 +239,265 @@ def load_pdb():
         })
 
     except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/predict_affinity', methods=['POST'])
+def predict_affinity():
+    """
+    Predict binding affinity using hybrid FEP + AI model
+    """
+    try:
+        data = request.json
+        pdb_id = data.get('pdb_id', '').strip()
+        ligand_index = data.get('ligand_index', 0)
+        method = data.get('method', 'hybrid')  # 'hybrid', 'fep', 'ml', or 'consensus'
+
+        if not pdb_id:
+            return jsonify({'error': 'PDB ID is required'}), 400
+
+        # Load PDB structure
+        file_path = os.path.join(PDB_DIR, f"{pdb_id.lower()}.pdb")
+
+        if not os.path.exists(file_path):
+            # Download if not cached
+            file_path, _ = download_pdb(pdb_id)
+
+        # Parse structure
+        parser = PDBParser(QUIET=True)
+        structure = parser.get_structure(pdb_id, file_path)
+
+        # Find ligands
+        ligands = find_ligands(structure)
+
+        if not ligands or ligand_index >= len(ligands):
+            return jsonify({'error': 'Ligand not found'}), 404
+
+        # Get specific ligand
+        ligand = ligands[ligand_index]
+        ligand_residue = ligand['residue']
+
+        # Analyze binding site and interactions
+        binding_site = find_binding_site(structure, ligand_residue)
+        interactions = detect_interactions(ligand_residue, binding_site)
+
+        # Predict affinity based on method
+        if method == 'hybrid' or method == 'consensus':
+            result = hybrid_predictor.predict_with_consensus(
+                interactions,
+                binding_site,
+                ligand_residue,
+                structure
+            )
+
+            # Add explanation
+            if method == 'hybrid':
+                hybrid_only = result['methods']['hybrid']
+                explanation = hybrid_predictor.explain_prediction(hybrid_only)
+                result['explanation'] = explanation
+
+        elif method == 'fep':
+            ligand_atoms = list(ligand_residue.get_atoms())
+            result = fep_calculator.calculate_binding_free_energy(
+                interactions,
+                binding_site,
+                ligand_atoms
+            )
+            result['method'] = 'FEP (MM-GBSA)'
+
+        elif method == 'ml':
+            result = hybrid_predictor.predict_binding_affinity(
+                interactions,
+                binding_site,
+                ligand_residue,
+                structure,
+                return_components=False
+            )
+            result['method'] = 'Machine Learning'
+
+        else:
+            return jsonify({'error': 'Invalid method'}), 400
+
+        # Add ligand info
+        result['ligand'] = {
+            'chain': ligand['chain'],
+            'resname': ligand['resname'],
+            'resnum': ligand['resnum']
+        }
+
+        # Add interaction summary
+        result['interaction_summary'] = {
+            'n_hbonds': len(interactions.get('hydrogen_bonds', [])),
+            'n_hydrophobic': len(interactions.get('hydrophobic', [])),
+            'n_pi_stacking': len(interactions.get('pi_stacking', [])),
+            'n_salt_bridges': len(interactions.get('salt_bridges', [])),
+            'n_binding_residues': len(binding_site)
+        }
+
+        return jsonify(result)
+
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/compare_ligands', methods=['POST'])
+def compare_ligands():
+    """
+    Compare binding affinity predictions for multiple ligands
+    """
+    try:
+        data = request.json
+        pdb_id = data.get('pdb_id', '').strip()
+
+        if not pdb_id:
+            return jsonify({'error': 'PDB ID is required'}), 400
+
+        # Load PDB structure
+        file_path = os.path.join(PDB_DIR, f"{pdb_id.lower()}.pdb")
+
+        if not os.path.exists(file_path):
+            file_path, _ = download_pdb(pdb_id)
+
+        # Parse structure
+        parser = PDBParser(QUIET=True)
+        structure = parser.get_structure(pdb_id, file_path)
+
+        # Find all ligands
+        ligands = find_ligands(structure)
+
+        if not ligands:
+            return jsonify({'error': 'No ligands found'}), 404
+
+        # Predict affinity for each ligand
+        predictions = []
+
+        for idx, ligand in enumerate(ligands):
+            ligand_residue = ligand['residue']
+
+            # Analyze binding site and interactions
+            binding_site = find_binding_site(structure, ligand_residue)
+            interactions = detect_interactions(ligand_residue, binding_site)
+
+            # Predict using hybrid model
+            result = hybrid_predictor.predict_binding_affinity(
+                interactions,
+                binding_site,
+                ligand_residue,
+                structure,
+                return_components=False
+            )
+
+            predictions.append({
+                'ligand_index': idx,
+                'chain': ligand['chain'],
+                'resname': ligand['resname'],
+                'resnum': ligand['resnum'],
+                'dG': result['hybrid_dG'],
+                'Kd_nM': result['hybrid_Kd_nM'],
+                'pKd': result['hybrid_pKd'],
+                'confidence': result['confidence'],
+                'n_interactions': sum(len(v) for v in interactions.values())
+            })
+
+        # Sort by affinity (most negative dG = strongest binding)
+        predictions.sort(key=lambda x: x['dG'])
+
+        return jsonify({
+            'pdb_id': pdb_id.upper(),
+            'n_ligands': len(ligands),
+            'predictions': predictions
+        })
+
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/analyze_interactions', methods=['POST'])
+def analyze_interactions():
+    """
+    Detailed interaction analysis and energy decomposition
+    """
+    try:
+        data = request.json
+        pdb_id = data.get('pdb_id', '').strip()
+        ligand_index = data.get('ligand_index', 0)
+
+        if not pdb_id:
+            return jsonify({'error': 'PDB ID is required'}), 400
+
+        # Load structure
+        file_path = os.path.join(PDB_DIR, f"{pdb_id.lower()}.pdb")
+
+        if not os.path.exists(file_path):
+            file_path, _ = download_pdb(pdb_id)
+
+        parser = PDBParser(QUIET=True)
+        structure = parser.get_structure(pdb_id, file_path)
+
+        # Find ligand
+        ligands = find_ligands(structure)
+
+        if not ligands or ligand_index >= len(ligands):
+            return jsonify({'error': 'Ligand not found'}), 404
+
+        ligand = ligands[ligand_index]
+        ligand_residue = ligand['residue']
+
+        # Analyze
+        binding_site = find_binding_site(structure, ligand_residue)
+        interactions = detect_interactions(ligand_residue, binding_site)
+
+        # Calculate energies
+        ligand_atoms = list(ligand_residue.get_atoms())
+        fep_results = fep_calculator.calculate_binding_free_energy(
+            interactions,
+            binding_site,
+            ligand_atoms
+        )
+
+        # Empirical scoring
+        empirical_score = estimate_binding_affinity_from_interactions(interactions)
+
+        return jsonify({
+            'ligand': {
+                'chain': ligand['chain'],
+                'resname': ligand['resname'],
+                'resnum': ligand['resnum']
+            },
+            'interactions': interactions,
+            'binding_site': [
+                {
+                    'chain': res['chain'],
+                    'resname': res['resname'],
+                    'resnum': res['resnum']
+                }
+                for res in binding_site
+            ],
+            'energy_decomposition': {
+                'van_der_waals': fep_results['delta_E_vdw'],
+                'electrostatic': fep_results['delta_E_elec'],
+                'hydrogen_bonds': fep_results['delta_E_hbond'],
+                'solvation': fep_results['delta_G_solv'],
+                'conformational_entropy': fep_results['delta_G_conf'],
+                'total': fep_results['delta_G_bind']
+            },
+            'empirical_score': empirical_score,
+            'summary': {
+                'n_hbonds': len(interactions.get('hydrogen_bonds', [])),
+                'n_hydrophobic': len(interactions.get('hydrophobic', [])),
+                'n_pi_stacking': len(interactions.get('pi_stacking', [])),
+                'n_salt_bridges': len(interactions.get('salt_bridges', [])),
+                'n_binding_residues': len(binding_site)
+            }
+        })
+
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
         return jsonify({'error': str(e)}), 500
 
 

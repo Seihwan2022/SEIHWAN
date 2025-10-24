@@ -68,6 +68,28 @@
                         </div>
                     </div>
                 </div>
+
+                <div class="affinity-prediction">
+                    <h2>🤖 결합 친화도 예측 (FEP + AI 하이브리드)</h2>
+                    <div class="prediction-controls">
+                        <button onclick="predictAffinity('hybrid')" class="predict-btn primary">하이브리드 예측</button>
+                        <button onclick="predictAffinity('consensus')" class="predict-btn">컨센서스 예측</button>
+                        <button onclick="predictAffinity('fep')" class="predict-btn">FEP만</button>
+                        <button onclick="predictAffinity('ml')" class="predict-btn">AI만</button>
+                    </div>
+                    <div id="prediction-loading" class="loading hidden">예측 중...</div>
+                    <div id="prediction-results" class="info-content">
+                        <p class="placeholder">리간드를 선택한 후 예측 버튼을 클릭하세요</p>
+                    </div>
+                </div>
+
+                <div class="energy-decomposition">
+                    <h2>⚡ 에너지 분해 분석</h2>
+                    <button onclick="analyzeEnergy()" class="predict-btn">상세 분석</button>
+                    <div id="energy-results" class="info-content">
+                        <p class="placeholder">에너지 분해 분석을 시작하려면 버튼을 클릭하세요</p>
+                    </div>
+                </div>
             </div>
         </div>
     </div>

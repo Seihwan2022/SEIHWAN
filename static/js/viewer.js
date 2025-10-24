@@ -2,6 +2,7 @@ let viewer;
 let currentData = null;
 let showingSurface = false;
 let showingInteractions = false;
+let currentLigandIndex = 0;
 
 // Initialize 3D viewer
 function initViewer() {
@@ -210,6 +211,7 @@ function displayInteractions(ligand) {
 
 // Select ligand
 function selectLigand(ligand, index) {
+    currentLigandIndex = index;
     displayBindingSite(ligand);
     displayInteractions(ligand);
 
@@ -337,6 +339,387 @@ function showError(message) {
     setTimeout(() => {
         errorDiv.classList.add('hidden');
     }, 5000);
+}
+
+// Predict binding affinity
+async function predictAffinity(method = 'hybrid') {
+    if (!currentData || !currentData.ligands || currentData.ligands.length === 0) {
+        showError('먼저 PDB 구조를 로드하고 리간드를 선택하세요');
+        return;
+    }
+
+    const pdbId = document.getElementById('pdb-input').value.trim().toUpperCase();
+    const predictionLoading = document.getElementById('prediction-loading');
+    const predictionResults = document.getElementById('prediction-results');
+
+    predictionLoading.classList.remove('hidden');
+    predictionResults.innerHTML = '<p class="placeholder">예측 중...</p>';
+
+    try {
+        const response = await fetch('/api/predict_affinity', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                pdb_id: pdbId,
+                ligand_index: currentLigandIndex,
+                method: method
+            })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.error || '예측 실패');
+        }
+
+        displayPredictionResults(result, method);
+
+    } catch (error) {
+        predictionResults.innerHTML = `<p class="error">오류: ${error.message}</p>`;
+    } finally {
+        predictionLoading.classList.add('hidden');
+    }
+}
+
+// Display prediction results
+function displayPredictionResults(result, method) {
+    const predictionResults = document.getElementById('prediction-results');
+    let html = '<div class="prediction-result">';
+
+    if (method === 'consensus') {
+        // Display consensus results
+        html += `
+            <div class="result-card primary">
+                <h3>🎯 컨센서스 예측</h3>
+                <div class="metric-row">
+                    <span class="metric-label">ΔG (결합 자유 에너지):</span>
+                    <span class="metric-value">${result.consensus_dG} kcal/mol</span>
+                </div>
+                <div class="metric-row">
+                    <span class="metric-label">Kd (해리 상수):</span>
+                    <span class="metric-value">${result.consensus_Kd_nM.toFixed(2)} nM</span>
+                </div>
+                <div class="metric-row">
+                    <span class="metric-label">방법 간 일치도:</span>
+                    <span class="metric-value">${result.agreement_score}%</span>
+                </div>
+            </div>
+        `;
+
+        // Show hybrid method details
+        const hybrid = result.methods.hybrid;
+        html += `
+            <div class="result-card">
+                <h4>🤖 하이브리드 모델 (FEP + AI)</h4>
+                <div class="metric-row">
+                    <span class="metric-label">ΔG:</span>
+                    <span class="metric-value">${hybrid.hybrid_dG} kcal/mol</span>
+                </div>
+                <div class="metric-row">
+                    <span class="metric-label">Kd:</span>
+                    <span class="metric-value">${hybrid.hybrid_Kd_nM.toFixed(2)} nM</span>
+                </div>
+                <div class="metric-row">
+                    <span class="metric-label">pKd:</span>
+                    <span class="metric-value">${hybrid.hybrid_pKd}</span>
+                </div>
+                <div class="metric-row">
+                    <span class="metric-label">신뢰도:</span>
+                    <span class="metric-value confidence-${getConfidenceClass(hybrid.confidence)}">${hybrid.confidence}%</span>
+                </div>
+            </div>
+        `;
+
+        // Show empirical score
+        const empirical = result.methods.empirical;
+        html += `
+            <div class="result-card">
+                <h4>📊 경험적 스코어링</h4>
+                <div class="metric-row">
+                    <span class="metric-label">ΔG:</span>
+                    <span class="metric-value">${empirical.estimated_dG} kcal/mol</span>
+                </div>
+                <div class="metric-row">
+                    <span class="metric-label">Kd:</span>
+                    <span class="metric-value">${empirical.estimated_Kd_nM.toFixed(2)} nM</span>
+                </div>
+            </div>
+        `;
+
+    } else if (method === 'hybrid') {
+        // Display hybrid results with components
+        html += `
+            <div class="result-card primary">
+                <h3>🤖 하이브리드 예측 (FEP + AI)</h3>
+                <div class="metric-row">
+                    <span class="metric-label">ΔG (결합 자유 에너지):</span>
+                    <span class="metric-value">${result.methods.hybrid.hybrid_dG} kcal/mol</span>
+                </div>
+                <div class="metric-row">
+                    <span class="metric-label">Kd (해리 상수):</span>
+                    <span class="metric-value">${result.methods.hybrid.hybrid_Kd_nM.toFixed(2)} nM</span>
+                </div>
+                <div class="metric-row">
+                    <span class="metric-label">pKd:</span>
+                    <span class="metric-value">${result.methods.hybrid.hybrid_pKd}</span>
+                </div>
+                <div class="metric-row">
+                    <span class="metric-label">불확실성:</span>
+                    <span class="metric-value">±${result.methods.hybrid.uncertainty} kcal/mol</span>
+                </div>
+                <div class="metric-row">
+                    <span class="metric-label">신뢰도:</span>
+                    <span class="metric-value confidence-${getConfidenceClass(result.methods.hybrid.confidence)}">${result.methods.hybrid.confidence}%</span>
+                </div>
+            </div>
+        `;
+
+        // Show explanation if available
+        if (result.explanation) {
+            html += `
+                <div class="result-card explanation">
+                    <h4>📖 해석</h4>
+                    <p><strong>${result.explanation.summary}</strong></p>
+                    <p>${result.explanation.details}</p>
+                    <p class="confidence-text">${result.explanation.confidence_text}</p>
+                    <p>${result.explanation.reliability}</p>
+                    ${result.explanation.model_agreement ? `<p>${result.explanation.model_agreement}</p>` : ''}
+                </div>
+            `;
+        }
+
+        // Show component breakdown
+        const components = result.methods.hybrid.components;
+        if (components) {
+            html += `
+                <div class="result-card">
+                    <h4>🔬 구성 요소 분해</h4>
+                    <div class="component-breakdown">
+                        <div class="component">
+                            <strong>FEP 계산</strong>
+                            <div class="metric-row">
+                                <span>ΔG: ${components.fep.dG} kcal/mol</span>
+                            </div>
+                            <div class="metric-row">
+                                <span>가중치: ${(components.fep.weight * 100).toFixed(1)}%</span>
+                            </div>
+                        </div>
+                        <div class="component">
+                            <strong>AI 예측</strong>
+                            <div class="metric-row">
+                                <span>ΔG: ${components.ml.dG} kcal/mol</span>
+                            </div>
+                            <div class="metric-row">
+                                <span>가중치: ${(components.ml.weight * 100).toFixed(1)}%</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            // Show FEP energy details
+            const fepDetails = components.fep.details;
+            html += `
+                <div class="result-card">
+                    <h4>⚡ FEP 에너지 분해</h4>
+                    <div class="energy-breakdown">
+                        <div class="energy-item">van der Waals: ${fepDetails.E_vdw} kcal/mol</div>
+                        <div class="energy-item">정전기: ${fepDetails.E_elec} kcal/mol</div>
+                        <div class="energy-item">수소 결합: ${fepDetails.E_hbond} kcal/mol</div>
+                        <div class="energy-item">용매화: ${fepDetails.G_solv} kcal/mol</div>
+                        <div class="energy-item">입체 엔트로피: ${fepDetails.G_conf} kcal/mol</div>
+                    </div>
+                </div>
+            `;
+        }
+
+    } else if (method === 'fep') {
+        // Display FEP-only results
+        html += `
+            <div class="result-card primary">
+                <h3>🧪 FEP (MM-GBSA) 예측</h3>
+                <div class="metric-row">
+                    <span class="metric-label">ΔG:</span>
+                    <span class="metric-value">${result.delta_G_bind} kcal/mol</span>
+                </div>
+                <div class="metric-row">
+                    <span class="metric-label">Kd:</span>
+                    <span class="metric-value">${result.Kd_nM.toFixed(2)} nM</span>
+                </div>
+                <div class="metric-row">
+                    <span class="metric-label">pKd:</span>
+                    <span class="metric-value">${result.pKd}</span>
+                </div>
+            </div>
+        `;
+
+        html += `
+            <div class="result-card">
+                <h4>⚡ 에너지 분해</h4>
+                <div class="energy-breakdown">
+                    <div class="energy-item">van der Waals: ${result.delta_E_vdw} kcal/mol</div>
+                    <div class="energy-item">정전기: ${result.delta_E_elec} kcal/mol</div>
+                    <div class="energy-item">수소 결합: ${result.delta_E_hbond} kcal/mol</div>
+                    <div class="energy-item">용매화: ${result.delta_G_solv} kcal/mol</div>
+                    <div class="energy-item">입체 엔트로피: ${result.delta_G_conf} kcal/mol</div>
+                </div>
+            </div>
+        `;
+
+    } else if (method === 'ml') {
+        // Display ML-only results
+        html += `
+            <div class="result-card primary">
+                <h3>🤖 AI 예측</h3>
+                <div class="metric-row">
+                    <span class="metric-label">ΔG:</span>
+                    <span class="metric-value">${result.hybrid_dG} kcal/mol</span>
+                </div>
+                <div class="metric-row">
+                    <span class="metric-label">Kd:</span>
+                    <span class="metric-value">${result.hybrid_Kd_nM.toFixed(2)} nM</span>
+                </div>
+                <div class="metric-row">
+                    <span class="metric-label">pKd:</span>
+                    <span class="metric-value">${result.hybrid_pKd}</span>
+                </div>
+                <div class="metric-row">
+                    <span class="metric-label">신뢰도:</span>
+                    <span class="metric-value">${result.confidence}%</span>
+                </div>
+            </div>
+        `;
+    }
+
+    // Add interaction summary
+    if (result.interaction_summary) {
+        html += `
+            <div class="result-card">
+                <h4>🔗 상호작용 요약</h4>
+                <div class="interaction-summary">
+                    <div>수소 결합: ${result.interaction_summary.n_hbonds}개</div>
+                    <div>소수성: ${result.interaction_summary.n_hydrophobic}개</div>
+                    <div>π-π 스태킹: ${result.interaction_summary.n_pi_stacking}개</div>
+                    <div>염다리: ${result.interaction_summary.n_salt_bridges}개</div>
+                    <div>결합 부위 잔기: ${result.interaction_summary.n_binding_residues}개</div>
+                </div>
+            </div>
+        `;
+    }
+
+    html += '</div>';
+    predictionResults.innerHTML = html;
+}
+
+// Analyze energy decomposition
+async function analyzeEnergy() {
+    if (!currentData || !currentData.ligands || currentData.ligands.length === 0) {
+        showError('먼저 PDB 구조를 로드하고 리간드를 선택하세요');
+        return;
+    }
+
+    const pdbId = document.getElementById('pdb-input').value.trim().toUpperCase();
+    const energyResults = document.getElementById('energy-results');
+
+    energyResults.innerHTML = '<p class="placeholder">분석 중...</p>';
+
+    try {
+        const response = await fetch('/api/analyze_interactions', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                pdb_id: pdbId,
+                ligand_index: currentLigandIndex
+            })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.error || '분석 실패');
+        }
+
+        displayEnergyResults(result);
+
+    } catch (error) {
+        energyResults.innerHTML = `<p class="error">오류: ${error.message}</p>`;
+    }
+}
+
+// Display energy analysis results
+function displayEnergyResults(result) {
+    const energyResults = document.getElementById('energy-results');
+
+    let html = '<div class="energy-analysis">';
+
+    html += `
+        <div class="result-card">
+            <h4>⚡ 에너지 분해 (FEP/MM-GBSA)</h4>
+            <div class="energy-breakdown">
+                <div class="energy-item ${result.energy_decomposition.van_der_waals < 0 ? 'favorable' : 'unfavorable'}">
+                    van der Waals: <strong>${result.energy_decomposition.van_der_waals} kcal/mol</strong>
+                </div>
+                <div class="energy-item ${result.energy_decomposition.electrostatic < 0 ? 'favorable' : 'unfavorable'}">
+                    정전기력: <strong>${result.energy_decomposition.electrostatic} kcal/mol</strong>
+                </div>
+                <div class="energy-item ${result.energy_decomposition.hydrogen_bonds < 0 ? 'favorable' : 'unfavorable'}">
+                    수소 결합: <strong>${result.energy_decomposition.hydrogen_bonds} kcal/mol</strong>
+                </div>
+                <div class="energy-item ${result.energy_decomposition.solvation < 0 ? 'favorable' : 'unfavorable'}">
+                    용매화 에너지: <strong>${result.energy_decomposition.solvation} kcal/mol</strong>
+                </div>
+                <div class="energy-item unfavorable">
+                    입체 엔트로피 (-TΔS): <strong>${result.energy_decomposition.conformational_entropy} kcal/mol</strong>
+                </div>
+                <hr>
+                <div class="energy-item total">
+                    <strong>총 ΔG: ${result.energy_decomposition.total} kcal/mol</strong>
+                </div>
+            </div>
+        </div>
+    `;
+
+    html += `
+        <div class="result-card">
+            <h4>📊 경험적 스코어</h4>
+            <div class="metric-row">
+                <span class="metric-label">추정 ΔG:</span>
+                <span class="metric-value">${result.empirical_score.estimated_dG} kcal/mol</span>
+            </div>
+            <div class="metric-row">
+                <span class="metric-label">추정 Kd:</span>
+                <span class="metric-value">${result.empirical_score.estimated_Kd_nM.toFixed(2)} nM</span>
+            </div>
+        </div>
+    `;
+
+    html += `
+        <div class="result-card">
+            <h4>🔗 상호작용 통계</h4>
+            <div class="interaction-summary">
+                <div>수소 결합: ${result.summary.n_hbonds}개</div>
+                <div>소수성 상호작용: ${result.summary.n_hydrophobic}개</div>
+                <div>π-π 스태킹: ${result.summary.n_pi_stacking}개</div>
+                <div>염다리: ${result.summary.n_salt_bridges}개</div>
+                <div>결합 부위 잔기: ${result.summary.n_binding_residues}개</div>
+            </div>
+        </div>
+    `;
+
+    html += '</div>';
+    energyResults.innerHTML = html;
+}
+
+// Get confidence class for styling
+function getConfidenceClass(confidence) {
+    if (confidence >= 80) return 'high';
+    if (confidence >= 60) return 'medium';
+    if (confidence >= 40) return 'low';
+    return 'very-low';
 }
 
 // Initialize on page load
