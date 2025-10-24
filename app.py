@@ -6,6 +6,13 @@ from Bio.PDB.Polypeptide import is_aa
 import numpy as np
 import os
 import tempfile
+import torch
+
+# Import custom modules
+from data.network_data import DiseaseTargetNetwork, NetworkDataLoader
+from models.gnn_model import TargetClassifierGAT, MultiTaskTargetGNN, create_pyg_data_from_network
+from utils.target_ranking import TargetRanker, create_ranking_report
+from utils.network_analysis import NetworkAnalyzer, PathwayEnrichmentAnalyzer, convert_network_to_cytoscape_format
 
 app = Flask(__name__)
 CORS(app)
@@ -232,6 +239,288 @@ def load_pdb():
 
     except Exception as e:
         return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/analyze_disease_network', methods=['POST'])
+def analyze_disease_network():
+    """
+    질환 특이적 타겟-경로 네트워크 분석 및 GNN 기반 타겟 발굴
+
+    Request body:
+    {
+        "disease_name": "Cancer",
+        "use_sample_data": true,  # true면 샘플 데이터 사용
+        "top_k": 10  # 상위 k개 타겟 반환 (optional)
+    }
+    """
+    try:
+        data = request.json
+        disease_name = data.get('disease_name', 'Cancer')
+        use_sample = data.get('use_sample_data', True)
+        top_k = data.get('top_k', None)
+
+        # 네트워크 생성 (샘플 데이터 또는 실제 데이터)
+        if use_sample:
+            network = NetworkDataLoader.create_sample_network(disease_name)
+        else:
+            # TODO: 실제 데이터베이스에서 로드
+            network = NetworkDataLoader.create_sample_network(disease_name)
+
+        # 네트워크 분석
+        analyzer = NetworkAnalyzer(network.graph)
+        network_stats = analyzer.get_network_summary()
+
+        # 커뮤니티 탐지
+        communities = analyzer.identify_communities()
+
+        # 허브 노드 및 브릿지 노드 찾기
+        hub_nodes = analyzer.find_hub_nodes(top_k=10)
+        bridge_nodes = analyzer.find_bridge_nodes(top_k=10)
+
+        # GNN 모델 초기화 및 예측
+        # 실제 학습된 모델을 로드해야 하지만, 여기서는 랜덤 초기화 사용
+        model = MultiTaskTargetGNN(input_dim=16, hidden_dim=64, num_heads=4)
+        model.eval()
+
+        # PyG Data 객체 생성
+        pyg_data = create_pyg_data_from_network(network.to_dict())
+
+        # GNN 예측
+        with torch.no_grad():
+            predictions = model.predict(pyg_data.x, pyg_data.edge_index)
+
+        # 타겟 노드만 추출
+        target_indices = [i for i, node_id in enumerate(pyg_data.node_ids)
+                         if node_id in network.targets]
+
+        gnn_scores = {}
+        for idx in target_indices:
+            target_id = pyg_data.node_ids[idx]
+            # Classification probabilities에서 core + auxiliary 확률의 가중합 사용
+            class_probs = predictions['class_probabilities'][idx].numpy()
+            gnn_score = class_probs[0] * 1.0 + class_probs[1] * 0.5  # core: 1.0, aux: 0.5
+            gnn_scores[target_id] = float(gnn_score)
+
+        # 타겟 순위 매기기
+        ranker = TargetRanker()
+        ranking = ranker.rank_targets(
+            network.graph,
+            network.targets,
+            gnn_predictions=gnn_scores,
+            top_k=top_k
+        )
+
+        # 통합 점수 계산
+        target_ids = list(network.targets.keys())
+        target_indices_map = {node_id: i for i, node_id in enumerate(pyg_data.node_ids)}
+
+        centrality_scores = ranker.scorer.calculate_centrality_scores(network.graph, target_ids)
+        disease_scores = {tid: network.targets[tid].get('confidence_score', 0.5)
+                         for tid in target_ids}
+        druggability_scores = {tid: predictions['druggability_scores'][target_indices_map[tid]].item()
+                              for tid in target_ids if tid in target_indices_map}
+        pathway_nodes = [n for n, d in network.graph.nodes(data=True)
+                        if d.get('node_type') == 'pathway']
+        pathway_scores = ranker.scorer.calculate_pathway_enrichment_scores(
+            network.graph, target_ids, pathway_nodes
+        )
+
+        integrated_scores = ranker.scorer.integrate_scores(
+            target_ids,
+            gnn_scores,
+            centrality_scores,
+            disease_scores,
+            druggability_scores,
+            pathway_scores
+        )
+
+        # 보고서 생성
+        report = create_ranking_report(ranking, network.targets, integrated_scores)
+
+        # 경로 농축 분석
+        pathway_analyzer = PathwayEnrichmentAnalyzer(network.graph)
+        core_targets = set([tid for tid, score, cls in ranking if cls == 'core'])
+        pathway_ranking = pathway_analyzer.rank_pathways(core_targets, top_k=10)
+
+        # Cytoscape.js 형식으로 변환
+        cytoscape_data = convert_network_to_cytoscape_format(network.graph)
+
+        return jsonify({
+            'disease_id': network.disease_id,
+            'disease_name': network.disease_name,
+            'network_statistics': network_stats,
+            'target_ranking': report,
+            'pathway_enrichment': [
+                {
+                    'pathway_id': pid,
+                    'score': float(score),
+                    'info': info
+                }
+                for pid, score, info in pathway_ranking
+            ],
+            'hub_nodes': [{'node_id': nid, 'centrality': float(cent)} for nid, cent in hub_nodes],
+            'bridge_nodes': [{'node_id': nid, 'centrality': float(cent)} for nid, cent in bridge_nodes],
+            'communities': {int(k): v for k, v in communities.items()},
+            'network_visualization': cytoscape_data
+        })
+
+    except Exception as e:
+        import traceback
+        return jsonify({
+            'error': str(e),
+            'traceback': traceback.format_exc()
+        }), 500
+
+
+@app.route('/api/get_target_details', methods=['POST'])
+def get_target_details():
+    """
+    특정 타겟의 상세 정보 조회
+
+    Request body:
+    {
+        "disease_name": "Cancer",
+        "target_id": "P04637",
+        "use_sample_data": true
+    }
+    """
+    try:
+        data = request.json
+        disease_name = data.get('disease_name', 'Cancer')
+        target_id = data.get('target_id')
+        use_sample = data.get('use_sample_data', True)
+
+        if not target_id:
+            return jsonify({'error': 'target_id is required'}), 400
+
+        # 네트워크 생성
+        if use_sample:
+            network = NetworkDataLoader.create_sample_network(disease_name)
+        else:
+            network = NetworkDataLoader.create_sample_network(disease_name)
+
+        # 타겟 정보 조회
+        if target_id not in network.targets:
+            return jsonify({'error': f'Target {target_id} not found'}), 404
+
+        target_info = network.targets[target_id]
+
+        # 이웃 노드 찾기
+        neighbors = network.get_target_neighbors(target_id, depth=1)
+
+        # 관련 경로 찾기
+        pathway_neighbors = [n for n in neighbors
+                           if network.graph.nodes[n].get('node_type') == 'pathway']
+        target_neighbors = [n for n in neighbors
+                          if network.graph.nodes[n].get('node_type') == 'target']
+
+        # 상세 정보 반환
+        details = {
+            'target_id': target_id,
+            'target_info': target_info,
+            'related_pathways': [
+                {
+                    'pathway_id': pid,
+                    'name': network.graph.nodes[pid].get('name', 'Unknown'),
+                    'enrichment_score': network.graph.nodes[pid].get('enrichment_score', 0.0)
+                }
+                for pid in pathway_neighbors
+            ],
+            'interacting_targets': [
+                {
+                    'target_id': tid,
+                    'name': network.targets[tid].get('name', 'Unknown'),
+                    'gene_symbol': network.targets[tid].get('gene_symbol', 'Unknown')
+                }
+                for tid in target_neighbors
+                if tid in network.targets
+            ]
+        }
+
+        return jsonify(details)
+
+    except Exception as e:
+        import traceback
+        return jsonify({
+            'error': str(e),
+            'traceback': traceback.format_exc()
+        }), 500
+
+
+@app.route('/api/compare_targets', methods=['POST'])
+def compare_targets():
+    """
+    여러 타겟 비교 분석
+
+    Request body:
+    {
+        "disease_name": "Cancer",
+        "target_ids": ["P04637", "P01112", "P00533"],
+        "use_sample_data": true
+    }
+    """
+    try:
+        data = request.json
+        disease_name = data.get('disease_name', 'Cancer')
+        target_ids = data.get('target_ids', [])
+        use_sample = data.get('use_sample_data', True)
+
+        if not target_ids or len(target_ids) < 2:
+            return jsonify({'error': 'At least 2 target_ids are required'}), 400
+
+        # 네트워크 생성
+        if use_sample:
+            network = NetworkDataLoader.create_sample_network(disease_name)
+        else:
+            network = NetworkDataLoader.create_sample_network(disease_name)
+
+        analyzer = NetworkAnalyzer(network.graph)
+
+        # 타겟 비교
+        comparison = []
+
+        for target_id in target_ids:
+            if target_id not in network.targets:
+                continue
+
+            target_info = network.targets[target_id]
+
+            # 중심성 계산
+            degree_cent = network.graph.degree(target_id) if target_id in network.graph else 0
+
+            # 이웃 수
+            neighbors = list(network.graph.neighbors(target_id)) if target_id in network.graph else []
+
+            comparison.append({
+                'target_id': target_id,
+                'name': target_info.get('name', 'Unknown'),
+                'gene_symbol': target_info.get('gene_symbol', 'Unknown'),
+                'confidence_score': target_info.get('confidence_score', 0.0),
+                'degree_centrality': degree_cent,
+                'num_neighbors': len(neighbors),
+                'druggability': target_info.get('attributes', {}).get('druggability', 0.0)
+            })
+
+        # 타겟 간 유사도 계산
+        similarities = {}
+        for i in range(len(target_ids)):
+            for j in range(i + 1, len(target_ids)):
+                tid1, tid2 = target_ids[i], target_ids[j]
+                if tid1 in network.graph and tid2 in network.graph:
+                    sim = analyzer.calculate_node_similarity(tid1, tid2)
+                    similarities[f"{tid1}_{tid2}"] = float(sim)
+
+        return jsonify({
+            'comparison': comparison,
+            'similarities': similarities
+        })
+
+    except Exception as e:
+        import traceback
+        return jsonify({
+            'error': str(e),
+            'traceback': traceback.format_exc()
+        }), 500
 
 
 if __name__ == '__main__':

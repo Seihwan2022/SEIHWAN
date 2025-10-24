@@ -1,33 +1,52 @@
-# PDB 구조 및 리간드 상호작용 뷰어
+# 질환 특이적 타겟-경로 네트워크 분석 AI 시스템
 
-PDB 구조를 다운로드하고 저분자 리간드(ligand)의 결합 부위 및 상호작용을 3D로 시각화하는 웹 애플리케이션입니다.
+**그래프 신경망(GNN) 기반 질환별 핵심 타겟 및 보조 타겟 동시 발굴 시스템**
+
+Disease-Specific Target-Pathway Network Analysis AI System with Graph Neural Networks for simultaneous discovery of core and auxiliary targets.
+
+---
 
 ## 주요 기능
 
-- **PDB 구조 다운로드**: RCSB PDB 데이터베이스에서 구조 파일 자동 다운로드
-- **리간드 탐지**: PDB 구조 내 저분자 리간드 자동 식별
-- **결합 부위 분석**: 리간드 주변 5Å 이내의 단백질 잔기 탐지
-- **상호작용 분석**:
-  - 수소 결합 (2.5-3.5 Å)
-  - 소수성 상호작용 (3.5-5.0 Å)
-  - π-π 스태킹 (3.5-5.5 Å)
-- **3D 시각화**: 3Dmol.js를 사용한 인터랙티브 3D 뷰어
-- **실시간 하이라이팅**: 리간드 및 결합 부위 강조 표시
+### 1. 질환-타겟 네트워크 분석
+- **GNN 기반 타겟 분류**: Graph Attention Network(GAT)를 사용한 핵심/보조/비타겟 자동 분류
+- **Multi-task Learning**: 타겟 분류, 약물성 예측, 질환 관련성 점수를 동시 학습
+- **네트워크 시각화**: Cytoscape.js 기반 인터랙티브 네트워크 시각화
+- **타겟 순위 시스템**: GNN 예측, 네트워크 중심성, 약물성, 경로 농축도를 통합한 종합 점수
+
+### 2. 네트워크 분석 알고리즘
+- **커뮤니티 탐지**: Louvain 알고리즘 기반 모듈 탐지
+- **중심성 분석**: Degree, Betweenness, Closeness, PageRank 중심성 계산
+- **경로 농축 분석**: 타겟 세트와 생물학적 경로 간의 연관성 분석
+- **네트워크 모티프**: 삼각형, 별형, 체인 모티프 탐지
+
+### 3. PDB 구조 뷰어 (기존 기능)
+- **3D 구조 시각화**: 3Dmol.js 기반 단백질 구조 뷰어
+- **리간드 상호작용 분석**: 수소 결합, 소수성 상호작용, π-π 스태킹
+- **결합 부위 분석**: 리간드 주변 결합 부위 자동 탐지
+
+---
 
 ## 기술 스택
 
 ### Backend
 - **Python 3.8+**
 - **Flask**: 웹 프레임워크
-- **BioPython**: PDB 파일 파싱 및 구조 분석
-- **NumPy**: 수치 계산 및 거리 계산
-- **Requests**: PDB 파일 다운로드
+- **PyTorch**: 딥러닝 프레임워크
+- **PyTorch Geometric**: 그래프 신경망 라이브러리
+- **NetworkX**: 네트워크 분석
+- **BioPython**: 단백질 구조 분석
+- **NumPy/SciPy**: 수치 계산
+- **scikit-learn**: 머신러닝 유틸리티
 
 ### Frontend
 - **HTML5/CSS3**: 사용자 인터페이스
 - **JavaScript (ES6+)**: 클라이언트 로직
+- **Cytoscape.js**: 네트워크 시각화
 - **3Dmol.js**: 3D 분자 시각화
-- **jQuery**: DOM 조작 및 AJAX 요청
+- **jQuery**: DOM 조작
+
+---
 
 ## 설치 방법
 
@@ -53,9 +72,11 @@ venv\Scripts\activate     # Windows
 pip install -r requirements.txt
 ```
 
+---
+
 ## 실행 방법
 
-### 개발 서버 실행
+### 1. 개발 서버 실행
 
 ```bash
 python app.py
@@ -66,184 +87,341 @@ python app.py
 http://localhost:5000
 ```
 
+### 2. 테스트 스크립트 실행
+
+```bash
+python test_network_analysis.py
+```
+
+테스트 스크립트는 다음을 검증합니다:
+- 네트워크 생성
+- GNN 모델 예측
+- 타겟 순위 매기기
+- 네트워크 분석
+- 경로 농축 분석
+
+---
+
 ## 사용 방법
 
+### 질환-타겟 네트워크 분석
+
+1. **질환 이름 입력**:
+   - 질환 이름 입력 (예: Cancer, Alzheimer, Diabetes)
+   - "네트워크 분석" 버튼 클릭
+
+2. **네트워크 시각화**:
+   - 타겟 노드: 녹색 원형
+   - 경로 노드: 주황색 사각형
+   - 엣지: 상호작용 관계
+   - 마우스로 드래그하여 네트워크 탐색
+
+3. **타겟 필터링**:
+   - **핵심 타겟 강조**: 높은 점수의 핵심 타겟 표시
+   - **보조 타겟 강조**: 중간 점수의 보조 타겟 표시
+   - **경로 표시**: 생물학적 경로 노드 강조
+
+4. **결과 분석**:
+   - 타겟 순위 테이블: GNN 예측 기반 종합 순위
+   - 경로 농축: 핵심 타겟과 관련된 주요 경로
+   - 네트워크 통계: 노드/엣지 수, 밀도, 중심성 등
+
+### PDB 구조 뷰어
+
 1. **PDB ID 입력**:
-   - 4자리 PDB ID를 입력 (예: 1ATP, 3HHR, 6LU7)
-   - "구조 로드" 버튼 클릭 또는 Enter 키 입력
+   - 4자리 PDB ID 입력 (예: 1ATP, 6LU7)
+   - "구조 로드" 버튼 클릭
 
 2. **구조 탐색**:
    - 마우스 드래그: 구조 회전
-   - 마우스 스크롤: 확대/축소
-   - 오른쪽 클릭+드래그: 구조 이동
+   - 스크롤: 확대/축소
 
-3. **리간드 선택**:
-   - 우측 패널의 리간드 목록에서 원하는 리간드 클릭
-   - 자동으로 결합 부위 및 상호작용 정보 표시
+3. **리간드 분석**:
+   - 리간드 선택 시 결합 부위 및 상호작용 표시
 
-4. **뷰어 컨트롤**:
-   - **뷰 리셋**: 초기 시점으로 복원
-   - **표면 토글**: 분자 표면 표시/숨김
-   - **상호작용 표시**: 수소 결합을 선으로 표시
-
-## 예제 PDB ID
-
-| PDB ID | 설명 |
-|--------|------|
-| 1ATP | ATP 합성효소와 ATP |
-| 3HHR | HIV 프로테아제와 억제제 |
-| 6LU7 | SARS-CoV-2 Main Protease와 억제제 |
-| 1HSG | HIV 프로테아제와 인디나비르 |
-| 3ERT | 에스트로겐 수용체와 랄록시펜 |
+---
 
 ## API 엔드포인트
 
-### POST /api/load_pdb
+### POST /api/analyze_disease_network
 
-PDB 구조를 로드하고 리간드 상호작용을 분석합니다.
+질환 특이적 타겟-경로 네트워크 분석
 
-**요청 본문:**
+**요청:**
 ```json
 {
-  "pdb_id": "1ATP"
+  "disease_name": "Cancer",
+  "use_sample_data": true,
+  "top_k": 10
 }
 ```
 
 **응답:**
 ```json
 {
-  "pdb_content": "PDB 파일 내용...",
-  "pdb_id": "1ATP",
-  "ligands": [
-    {
-      "chain": "A",
-      "resname": "ATP",
-      "resnum": 500,
-      "binding_site": [...],
-      "interactions": {
-        "hydrogen_bonds": [...],
-        "hydrophobic": [...],
-        "pi_stacking": [...]
-      }
-    }
-  ]
+  "disease_id": "DOID_1234",
+  "disease_name": "Cancer",
+  "network_statistics": {
+    "num_nodes": 15,
+    "num_edges": 28,
+    "num_targets": 10,
+    "num_pathways": 5,
+    "density": 0.267
+  },
+  "target_ranking": {
+    "summary": {
+      "total_targets": 10,
+      "core_targets": 3,
+      "auxiliary_targets": 4,
+      "non_targets": 3
+    },
+    "rankings": [...]
+  },
+  "pathway_enrichment": [...],
+  "network_visualization": {...}
 }
 ```
+
+### POST /api/get_target_details
+
+특정 타겟의 상세 정보 조회
+
+**요청:**
+```json
+{
+  "disease_name": "Cancer",
+  "target_id": "P04637",
+  "use_sample_data": true
+}
+```
+
+### POST /api/compare_targets
+
+여러 타겟 비교 분석
+
+**요청:**
+```json
+{
+  "disease_name": "Cancer",
+  "target_ids": ["P04637", "P01112", "P00533"],
+  "use_sample_data": true
+}
+```
+
+### POST /api/load_pdb
+
+PDB 구조 로드 및 리간드 분석
+
+**요청:**
+```json
+{
+  "pdb_id": "1ATP"
+}
+```
+
+---
 
 ## 프로젝트 구조
 
 ```
 SEIHWAN/
-├── app.py                 # Flask 백엔드 메인 파일
-├── requirements.txt       # Python 의존성
-├── .gitignore            # Git 무시 파일 목록
-├── README.md             # 프로젝트 문서
+├── app.py                      # Flask 백엔드 메인
+├── requirements.txt            # Python 의존성
+├── test_network_analysis.py   # 테스트 스크립트
+├── data/
+│   ├── __init__.py
+│   └── network_data.py         # 네트워크 데이터 모델
+├── models/
+│   ├── __init__.py
+│   └── gnn_model.py            # GNN 모델 (GAT, Multi-task)
+├── utils/
+│   ├── __init__.py
+│   ├── target_ranking.py       # 타겟 순위 알고리즘
+│   └── network_analysis.py     # 네트워크 분석 유틸리티
 ├── templates/
-│   └── index.html        # 메인 HTML 페이지
+│   └── index.html              # 메인 HTML (탭 기반 UI)
 ├── static/
 │   ├── css/
-│   │   └── style.css     # 스타일시트
+│   │   └── style.css           # 스타일시트
 │   └── js/
-│       └── viewer.js     # 3D 뷰어 및 클라이언트 로직
-└── pdb_files/            # 다운로드된 PDB 파일 저장 (자동 생성)
+│       ├── viewer.js           # PDB 뷰어
+│       └── network.js          # 네트워크 분석 UI
+└── pdb_files/                  # PDB 파일 캐시 (자동 생성)
 ```
 
-## 주요 기능 설명
+---
 
-### 1. PDB 다운로드
-- RCSB PDB 공식 API를 통해 구조 파일 다운로드
-- 로컬 캐싱으로 재방문 시 빠른 로딩
+## 핵심 알고리즘 설명
 
-### 2. 리간드 식별
-- HETATM 레코드 분석
-- 물 분자(HOH, WAT) 자동 제외
-- 여러 리간드 동시 지원
+### 1. GNN 기반 타겟 분류
 
-### 3. 결합 부위 분석
-- 리간드 중심 5Å 이내 단백질 잔기 탐지
-- 표준 아미노산만 포함
-- 체인 및 잔기 번호 정보 제공
+**Graph Attention Network (GAT)**를 사용하여 타겟 노드를 분류합니다:
 
-### 4. 상호작용 분석
+- **입력**: 노드 특징 (confidence score, druggability, expression level 등)
+- **아키텍처**:
+  - Multi-head attention layers (4 heads)
+  - 3 GAT layers with residual connections
+  - Classification head (3 classes: core/auxiliary/non-target)
+- **출력**: 타겟 분류 + 약물성 점수 + 질환 관련성 점수
 
-#### 수소 결합
-- 거리 기준: 2.5-3.5 Å
-- Donor/Acceptor 원자: N, O
-- 원자 쌍 정보 및 거리 제공
+### 2. 타겟 순위 알고리즘
 
-#### 소수성 상호작용
-- 거리 기준: 3.5-5.0 Å
-- 소수성 잔기: ALA, VAL, LEU, ILE, MET, PHE, TRP, PRO
-- 탄소-탄소 원자 간 상호작용
+다양한 지표를 통합하여 최종 점수 계산:
 
-#### π-π 스태킹
-- 거리 기준: 3.5-5.5 Å
-- 방향족 잔기: PHE, TYR, TRP, HIS
-- 간소화된 거리 기반 탐지
+```
+Total Score = 0.30 × GNN_Score
+            + 0.20 × Centrality
+            + 0.20 × Disease_Association
+            + 0.15 × Druggability
+            + 0.15 × Pathway_Enrichment
+```
 
-### 5. 3D 시각화
-- **단백질**: Cartoon 표현 (스펙트럼 색상)
-- **리간드**: Stick + Sphere 표현 (녹색)
-- **결합 부위**: Stick 표현 (주황색)
-- **상호작용**: 점선 실린더 (노란색)
+**분류 기준**:
+- 핵심 타겟 (Core): 점수 ≥ 0.7
+- 보조 타겟 (Auxiliary): 0.4 ≤ 점수 < 0.7
+- 비타겟 (Non-target): 점수 < 0.4
 
-## 제한사항 및 향후 개선 사항
+### 3. 네트워크 중심성
 
-### 현재 제한사항
-1. π-π 스태킹 탐지가 단순화됨 (각도 계산 미포함)
-2. 염다리(salt bridge) 탐지 구현되지 않음
-3. 금속 배위 결합 미지원
-4. 단백질-단백질 상호작용 미지원
+4가지 중심성 지표 결합:
+- **Degree Centrality**: 연결 수
+- **Betweenness Centrality**: 중개 역할
+- **Closeness Centrality**: 평균 거리
+- **PageRank**: 중요도 전파
 
-### 향후 개선 계획
-- [ ] 고급 상호작용 탐지 알고리즘
-- [ ] PDB 검색 기능
-- [ ] 구조 정렬 및 비교
-- [ ] 상호작용 다이어그램 2D 표시
-- [ ] 구조 정보 다운로드 기능
-- [ ] 다중 리간드 비교
-- [ ] 사용자 정의 결합 부위 거리 설정
+### 4. 경로 농축 분석
+
+타겟 세트와 생물학적 경로 간의 오버랩 계산:
+
+```
+Enrichment Score = (Overlap Ratio) × (Pathway Enrichment Score)
+```
+
+---
+
+## 샘플 데이터
+
+시스템은 테스트용 샘플 데이터를 제공합니다:
+
+### 샘플 타겟 (Cancer)
+- **TP53** (P04637): Tumor protein p53
+- **KRAS** (P01112): GTPase KRas
+- **EGFR** (P00533): Epidermal growth factor receptor
+- **PIK3CA** (P42336): PI3-kinase
+- **AKT1** (P31749): AKT kinase
+- 기타 5개 타겟...
+
+### 샘플 경로
+- **hsa05200**: Pathways in cancer
+- **hsa04151**: PI3K-Akt signaling pathway
+- **hsa04010**: MAPK signaling pathway
+- **hsa04210**: Apoptosis
+- **hsa04012**: ErbB signaling pathway
+
+---
+
+## 성능 및 확장성
+
+### 현재 구현
+- 소규모 네트워크 (10-100 노드) 실시간 분석
+- 샘플 데이터 기반 프로토타입
+
+### 실제 데이터 통합 (향후)
+- **DisGeNET**: 질환-유전자 연관성
+- **STRING**: 단백질-단백질 상호작용
+- **KEGG/Reactome**: 생물학적 경로
+- **DrugBank**: 약물 정보
+- **OpenTargets**: 타겟 검증 데이터
+
+---
+
+## 향후 개선 사항
+
+### 단기 목표
+- [ ] 실제 데이터베이스 연동 (DisGeNET, STRING, KEGG)
+- [ ] GNN 모델 학습 파이프라인
+- [ ] 타겟 우선순위 검증 (Known drugs)
+- [ ] 배치 분석 기능
+
+### 장기 목표
+- [ ] 다중 질환 비교 분석
+- [ ] 시계열 네트워크 분석
+- [ ] 신약 재창출 (Drug Repurposing)
+- [ ] 타겟 조합 예측 (Combination therapy)
+- [ ] 클라우드 배포 (AWS/GCP)
+
+---
 
 ## 문제 해결
 
-### 문제: PDB 다운로드 실패
-- 인터넷 연결 확인
-- PDB ID가 올바른지 확인 (4자리)
-- RCSB PDB 서버 상태 확인
+### 문제: PyTorch Geometric 설치 오류
+```bash
+# PyTorch 먼저 설치
+pip install torch==2.1.2
 
-### 문제: 리간드가 표시되지 않음
-- 해당 PDB 구조에 리간드가 없을 수 있음
-- 물 분자만 있는 경우 자동 제외됨
+# PyTorch Geometric 설치
+pip install torch-geometric
+```
 
-### 문제: 3D 뷰어가 표시되지 않음
-- 브라우저 JavaScript 활성화 확인
-- 브라우저 콘솔에서 에러 메시지 확인
-- 최신 브라우저 사용 권장
+### 문제: NetworkX 커뮤니티 탐지 실패
+```bash
+# python-louvain 설치
+pip install python-louvain
+```
 
-## 기여
+### 문제: 메모리 부족
+- 큰 네트워크는 배치 처리 사용
+- `top_k` 파라미터로 결과 제한
 
-이 프로젝트에 기여하고 싶으시면:
-1. Fork the repository
-2. Create a feature branch
-3. Commit your changes
-4. Push to the branch
-5. Create a Pull Request
+---
+
+## 인용
+
+이 시스템을 사용하는 경우 다음을 인용해 주세요:
+
+```
+Disease-Specific Target-Pathway Network Analysis AI System
+Graph Neural Network-based simultaneous discovery of core and auxiliary targets
+```
+
+---
 
 ## 라이선스
 
 MIT License
 
+---
+
 ## 참고 자료
 
+### 그래프 신경망
+- [PyTorch Geometric Documentation](https://pytorch-geometric.readthedocs.io/)
+- [Graph Attention Networks (GAT)](https://arxiv.org/abs/1710.10903)
+
+### 네트워크 분석
+- [NetworkX Documentation](https://networkx.org/)
+- [Cytoscape.js](https://js.cytoscape.org/)
+
+### 생물정보학
 - [RCSB PDB](https://www.rcsb.org/)
-- [BioPython Documentation](https://biopython.org/)
-- [3Dmol.js Documentation](https://3dmol.csb.pitt.edu/)
-- [Flask Documentation](https://flask.palletsprojects.com/)
+- [KEGG Pathway Database](https://www.genome.jp/kegg/pathway.html)
+- [STRING Database](https://string-db.org/)
+- [DisGeNET](https://www.disgenet.org/)
+
+---
 
 ## 개발자
 
-Claude Code - PDB Interaction Viewer
+Claude Code - Disease-Target Network Analysis AI System
+
+---
 
 ## 버전
 
-1.0.0 - 초기 릴리스
+**2.0.0** - GNN 기반 타겟 발굴 시스템 추가
+- Graph Neural Network 모델 (GAT)
+- 타겟 순위 알고리즘
+- 네트워크 분석 유틸리티
+- Cytoscape.js 시각화
+
+**1.0.0** - PDB 구조 뷰어 초기 릴리스

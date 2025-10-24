@@ -3,68 +3,239 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PDB 구조 및 리간드 상호작용 뷰어</title>
+    <title>질환 특이적 타겟-경로 네트워크 분석 AI</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <script src="https://3Dmol.csb.pitt.edu/build/3Dmol-min.js"></script>
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.26.0/cytoscape.min.js"></script>
+    <style>
+        .tab-container {
+            margin: 20px 0;
+        }
+        .tabs {
+            display: flex;
+            gap: 10px;
+            border-bottom: 2px solid #667eea;
+        }
+        .tab {
+            padding: 12px 24px;
+            background: transparent;
+            border: none;
+            color: white;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 500;
+            transition: all 0.3s;
+            position: relative;
+        }
+        .tab:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+        .tab.active {
+            background: rgba(102, 126, 234, 0.3);
+            border-bottom: 3px solid #667eea;
+        }
+        .tab-content {
+            display: none;
+        }
+        .tab-content.active {
+            display: block;
+        }
+        #network-container {
+            width: 100%;
+            height: 600px;
+            background: #1a1a2e;
+            border: 2px solid #667eea;
+            border-radius: 8px;
+            margin: 20px 0;
+        }
+        .network-controls {
+            display: flex;
+            gap: 10px;
+            margin: 10px 0;
+        }
+        .network-controls button {
+            padding: 10px 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: all 0.3s;
+        }
+        .network-controls button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+        .disease-input-section {
+            background: rgba(255, 255, 255, 0.05);
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+        }
+        .target-ranking-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        .target-ranking-table th {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 12px;
+            text-align: left;
+            font-weight: 600;
+        }
+        .target-ranking-table td {
+            padding: 10px 12px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .target-ranking-table tr:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+        .classification-badge {
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        .badge-core {
+            background: #10b981;
+            color: white;
+        }
+        .badge-auxiliary {
+            background: #f59e0b;
+            color: white;
+        }
+        .badge-non-target {
+            background: #6b7280;
+            color: white;
+        }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin: 20px 0;
+        }
+        .stat-card {
+            background: rgba(255, 255, 255, 0.05);
+            padding: 20px;
+            border-radius: 8px;
+            border: 1px solid rgba(102, 126, 234, 0.3);
+        }
+        .stat-card h3 {
+            font-size: 14px;
+            color: #a0aec0;
+            margin-bottom: 10px;
+        }
+        .stat-card p {
+            font-size: 24px;
+            font-weight: 700;
+            color: #667eea;
+        }
+    </style>
 </head>
 <body>
     <div class="container">
         <header>
-            <h1>PDB 구조 및 리간드 상호작용 뷰어</h1>
-            <p>PDB 구조를 다운로드하고 저분자 리간드의 결합 부위 및 상호작용을 3D로 시각화합니다</p>
+            <h1>질환 특이적 타겟-경로 네트워크 분석 AI</h1>
+            <p>그래프 신경망 기반 질환별 핵심 타겟 및 보조 타겟 동시 발굴 시스템</p>
         </header>
 
-        <div class="input-section">
-            <div class="input-group">
-                <label for="pdb-input">PDB ID 입력:</label>
-                <input type="text" id="pdb-input" placeholder="예: 1ATP, 3HHR, 6LU7" maxlength="4">
-                <button id="load-btn" onclick="loadPDB()">구조 로드</button>
-            </div>
-            <div id="loading" class="loading hidden">로딩 중...</div>
-            <div id="error-message" class="error-message hidden"></div>
-        </div>
-
-        <div class="main-content">
-            <div class="viewer-section">
-                <h2>3D 구조 뷰어</h2>
-                <div id="viewer-container"></div>
-                <div class="viewer-controls">
-                    <button onclick="resetView()">뷰 리셋</button>
-                    <button onclick="toggleSurface()">표면 토글</button>
-                    <button onclick="toggleInteractions()">상호작용 표시</button>
-                </div>
+        <div class="tab-container">
+            <div class="tabs">
+                <button class="tab active" onclick="switchTab('network')">질환-타겟 네트워크 분석</button>
+                <button class="tab" onclick="switchTab('pdb')">PDB 구조 뷰어</button>
             </div>
 
-            <div class="info-section">
-                <div class="ligand-info">
-                    <h2>리간드 정보</h2>
-                    <div id="ligand-list" class="info-content">
-                        <p class="placeholder">PDB ID를 입력하여 구조를 로드하세요</p>
+            <!-- 질환-타겟 네트워크 분석 탭 -->
+            <div id="network-tab" class="tab-content active">
+                <div class="disease-input-section">
+                    <div class="input-group">
+                        <label for="disease-input">질환 이름 입력:</label>
+                        <input type="text" id="disease-input" placeholder="예: Cancer, Alzheimer, Diabetes" value="Cancer">
+                        <button id="analyze-btn" onclick="analyzeNetwork()">네트워크 분석</button>
                     </div>
+                    <div id="network-loading" class="loading hidden">분석 중...</div>
+                    <div id="network-error" class="error-message hidden"></div>
                 </div>
 
-                <div class="binding-site-info">
-                    <h2>결합 부위 잔기</h2>
-                    <div id="binding-site-list" class="info-content">
-                        <p class="placeholder">리간드를 선택하면 결합 부위가 표시됩니다</p>
+                <div id="network-results" style="display: none;">
+                    <div class="stats-grid" id="network-stats"></div>
+
+                    <h2>타겟-경로 네트워크 시각화</h2>
+                    <div id="network-container"></div>
+                    <div class="network-controls">
+                        <button onclick="resetNetworkView()">뷰 리셋</button>
+                        <button onclick="highlightCoreTargets()">핵심 타겟 강조</button>
+                        <button onclick="highlightAuxiliaryTargets()">보조 타겟 강조</button>
+                        <button onclick="showPathways()">경로 표시</button>
                     </div>
+
+                    <h2>타겟 순위 (GNN 기반 예측)</h2>
+                    <div id="target-ranking-container"></div>
+
+                    <h2>경로 농축 분석</h2>
+                    <div id="pathway-enrichment-container"></div>
+                </div>
+            </div>
+
+            <!-- PDB 구조 뷰어 탭 -->
+            <div id="pdb-tab" class="tab-content">
+                <div class="input-section">
+                    <div class="input-group">
+                        <label for="pdb-input">PDB ID 입력:</label>
+                        <input type="text" id="pdb-input" placeholder="예: 1ATP, 3HHR, 6LU7" maxlength="4">
+                        <button id="load-btn" onclick="loadPDB()">구조 로드</button>
+                    </div>
+                    <div id="loading" class="loading hidden">로딩 중...</div>
+                    <div id="error-message" class="error-message hidden"></div>
                 </div>
 
-                <div class="interaction-info">
-                    <h2>상호작용 분석</h2>
-                    <div id="interaction-list" class="info-content">
-                        <div class="interaction-category">
-                            <h3>수소 결합</h3>
-                            <div id="h-bonds" class="interaction-items"></div>
+                <div class="main-content">
+                    <div class="viewer-section">
+                        <h2>3D 구조 뷰어</h2>
+                        <div id="viewer-container"></div>
+                        <div class="viewer-controls">
+                            <button onclick="resetView()">뷰 리셋</button>
+                            <button onclick="toggleSurface()">표면 토글</button>
+                            <button onclick="toggleInteractions()">상호작용 표시</button>
                         </div>
-                        <div class="interaction-category">
-                            <h3>소수성 상호작용</h3>
-                            <div id="hydrophobic" class="interaction-items"></div>
+                    </div>
+
+                    <div class="info-section">
+                        <div class="ligand-info">
+                            <h2>리간드 정보</h2>
+                            <div id="ligand-list" class="info-content">
+                                <p class="placeholder">PDB ID를 입력하여 구조를 로드하세요</p>
+                            </div>
                         </div>
-                        <div class="interaction-category">
-                            <h3>파이-파이 스태킹</h3>
-                            <div id="pi-stacking" class="interaction-items"></div>
+
+                        <div class="binding-site-info">
+                            <h2>결합 부위 잔기</h2>
+                            <div id="binding-site-list" class="info-content">
+                                <p class="placeholder">리간드를 선택하면 결합 부위가 표시됩니다</p>
+                            </div>
+                        </div>
+
+                        <div class="interaction-info">
+                            <h2>상호작용 분석</h2>
+                            <div id="interaction-list" class="info-content">
+                                <div class="interaction-category">
+                                    <h3>수소 결합</h3>
+                                    <div id="h-bonds" class="interaction-items"></div>
+                                </div>
+                                <div class="interaction-category">
+                                    <h3>소수성 상호작용</h3>
+                                    <div id="hydrophobic" class="interaction-items"></div>
+                                </div>
+                                <div class="interaction-category">
+                                    <h3>파이-파이 스태킹</h3>
+                                    <div id="pi-stacking" class="interaction-items"></div>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -73,5 +244,6 @@
     </div>
 
     <script src="{{ url_for('static', filename='js/viewer.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/network.js') }}"></script>
 </body>
 </html>
