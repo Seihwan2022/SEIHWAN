@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BBB 투과성 예측 및 최적화 - CNS 약물 개발</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/bbb_style.css') }}">
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>BBB 투과성 예측 및 최적화 시스템</h1>
+            <p class="subtitle">CNS 약물 개발을 위한 뇌혈관장벽 투과 분자 설계 및 개선</p>
+            <nav>
+                <a href="/" class="nav-link">PDB 뷰어</a>
+                <a href="/bbb" class="nav-link active">BBB 분석</a>
+            </nav>
+        </header>
+
+        <main>
+            <!-- Input Section -->
+            <section class="input-section">
+                <h2>분자 입력</h2>
+                <div class="input-container">
+                    <div class="input-group">
+                        <label for="smilesInput">SMILES 문자열:</label>
+                        <input type="text" id="smilesInput" placeholder="예: CCO, c1ccccc1, CC(=O)Oc1ccccc1C(=O)O">
+                        <button id="predictBtn" class="btn btn-primary">BBB 투과성 예측</button>
+                        <button id="optimizeBtn" class="btn btn-secondary">최적화 제안</button>
+                    </div>
+                    <div class="examples">
+                        <strong>예제 분자:</strong>
+                        <button class="example-btn" data-smiles="CC(C)Cc1ccc(cc1)C(C)C(O)=O">Ibuprofen</button>
+                        <button class="example-btn" data-smiles="CC(=O)Oc1ccccc1C(=O)O">Aspirin</button>
+                        <button class="example-btn" data-smiles="CN1C=NC2=C1C(=O)N(C(=O)N2C)C">Caffeine</button>
+                        <button class="example-btn" data-smiles="CN1CCC23C4C1CC5=C2C(=C(C=C5)O)OC3C(C=C4)O">Morphine</button>
+                        <button class="example-btn" data-smiles="CC(C)NCC(COc1ccccc1)O">Propranolol</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Multiple Molecule Comparison -->
+            <section class="compare-section">
+                <h2>분자 비교 분석</h2>
+                <div class="compare-container">
+                    <textarea id="compareSmilesInput" placeholder="여러 SMILES를 줄바꿈으로 구분하여 입력하세요&#10;예:&#10;CCO&#10;c1ccccc1&#10;CC(=O)O"></textarea>
+                    <button id="compareBtn" class="btn btn-primary">비교 분석</button>
+                </div>
+                <div id="comparisonResults" class="comparison-results"></div>
+            </section>
+
+            <!-- Results Section -->
+            <section class="results-section" id="resultsSection" style="display: none;">
+                <h2>분석 결과</h2>
+
+                <!-- Molecule Info -->
+                <div class="molecule-info">
+                    <h3>분자 정보</h3>
+                    <div id="moleculeInfo"></div>
+                </div>
+
+                <!-- BBB Score Card -->
+                <div class="score-card">
+                    <div class="score-display">
+                        <h3>BBB 투과성 점수</h3>
+                        <div id="scoreValue" class="score-value"></div>
+                        <div id="classification" class="classification"></div>
+                    </div>
+                    <div class="bbb-plus-score">
+                        <h3>BBB+ 점수</h3>
+                        <div id="bbbPlusScore" class="bbb-plus-value"></div>
+                        <div id="penetrationProb" class="penetration-prob"></div>
+                    </div>
+                </div>
+
+                <!-- Molecular Descriptors -->
+                <div class="descriptors-section">
+                    <h3>분자 설명자</h3>
+                    <div id="descriptorsTable"></div>
+                    <canvas id="descriptorsChart"></canvas>
+                </div>
+
+                <!-- Criteria Check -->
+                <div class="criteria-section">
+                    <h3>CNS 약물 기준 충족도</h3>
+                    <div id="criteriaCheck"></div>
+                </div>
+
+                <!-- Violations and Warnings -->
+                <div class="violations-section">
+                    <h3>위반 사항 및 경고</h3>
+                    <div id="violations"></div>
+                </div>
+
+                <!-- Recommendations -->
+                <div class="recommendations-section">
+                    <h3>권장 사항</h3>
+                    <div id="recommendations"></div>
+                </div>
+            </section>
+
+            <!-- Optimization Section -->
+            <section class="optimization-section" id="optimizationSection" style="display: none;">
+                <h2>분자 최적화 제안</h2>
+
+                <!-- Optimization Summary -->
+                <div class="optimization-summary">
+                    <h3>최적화 요약</h3>
+                    <div id="optimizationSummary"></div>
+                </div>
+
+                <!-- Priority Targets -->
+                <div class="priority-targets">
+                    <h3>우선순위 최적화 대상</h3>
+                    <div id="priorityTargets"></div>
+                </div>
+
+                <!-- Suggested Modifications -->
+                <div class="modifications">
+                    <h3>제안된 수정사항</h3>
+                    <div id="suggestedModifications"></div>
+                </div>
+
+                <!-- Action Plan -->
+                <div class="action-plan">
+                    <h3>실행 계획</h3>
+                    <div id="actionPlan"></div>
+                </div>
+
+                <!-- Scaffold Suggestions -->
+                <div class="scaffolds">
+                    <h3>BBB 친화적 스캐폴드</h3>
+                    <div id="scaffoldSuggestions"></div>
+                </div>
+            </section>
+
+            <!-- Loading Indicator -->
+            <div id="loadingIndicator" class="loading" style="display: none;">
+                <div class="spinner"></div>
+                <p>분석 중...</p>
+            </div>
+
+            <!-- Error Display -->
+            <div id="errorDisplay" class="error-display" style="display: none;"></div>
+        </main>
+
+        <footer>
+            <p>BBB 투과성 예측 시스템 | CNS 약물 개발 지원 도구</p>
+            <p>기반: Lipinski's Rule of Five, CNS Drug Criteria, BBB+ Score</p>
+        </footer>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/bbb_analyzer.js') }}"></script>
+</body>
+</html>

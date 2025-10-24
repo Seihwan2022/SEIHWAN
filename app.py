@@ -6,9 +6,15 @@ from Bio.PDB.Polypeptide import is_aa
 import numpy as np
 import os
 import tempfile
+from bbb_predictor import BBBPredictor
+from molecule_optimizer import MoleculeOptimizer
 
 app = Flask(__name__)
 CORS(app)
+
+# Initialize BBB predictor and optimizer
+bbb_predictor = BBBPredictor()
+molecule_optimizer = MoleculeOptimizer(bbb_predictor)
 
 # Create directory for storing PDB files
 PDB_DIR = "pdb_files"
@@ -228,6 +234,190 @@ def load_pdb():
             'pdb_content': pdb_content,
             'pdb_id': pdb_id.upper(),
             'ligands': ligand_analysis
+        })
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/bbb')
+def bbb_analyzer():
+    """Render BBB analyzer page"""
+    return render_template('bbb_analyzer.html')
+
+
+@app.route('/api/predict_bbb', methods=['POST'])
+def predict_bbb():
+    """
+    Predict BBB permeability for a molecule
+
+    Request body:
+    {
+        "smiles": "CCO"  # SMILES string
+    }
+    """
+    try:
+        data = request.json
+        smiles = data.get('smiles', '').strip()
+
+        if not smiles:
+            return jsonify({'error': 'SMILES string is required'}), 400
+
+        # Analyze molecule
+        analysis = bbb_predictor.analyze_molecule(smiles)
+
+        return jsonify(analysis)
+
+    except ValueError as e:
+        return jsonify({'error': f'Invalid SMILES: {str(e)}'}), 400
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/optimize_molecule', methods=['POST'])
+def optimize_molecule():
+    """
+    Get optimization suggestions for a molecule
+
+    Request body:
+    {
+        "smiles": "CCO"  # SMILES string
+    }
+    """
+    try:
+        data = request.json
+        smiles = data.get('smiles', '').strip()
+
+        if not smiles:
+            return jsonify({'error': 'SMILES string is required'}), 400
+
+        # Generate optimization report
+        report = molecule_optimizer.generate_optimization_report(smiles)
+
+        return jsonify(report)
+
+    except ValueError as e:
+        return jsonify({'error': f'Invalid SMILES: {str(e)}'}), 400
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/compare_molecules', methods=['POST'])
+def compare_molecules():
+    """
+    Compare BBB permeability of multiple molecules
+
+    Request body:
+    {
+        "smiles_list": ["CCO", "c1ccccc1", ...]  # List of SMILES strings
+    }
+    """
+    try:
+        data = request.json
+        smiles_list = data.get('smiles_list', [])
+
+        if not smiles_list or not isinstance(smiles_list, list):
+            return jsonify({'error': 'smiles_list (array) is required'}), 400
+
+        # Compare molecules
+        results = bbb_predictor.compare_molecules(smiles_list)
+
+        return jsonify({
+            'comparison': results,
+            'count': len(results)
+        })
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/calculate_properties', methods=['POST'])
+def calculate_properties():
+    """
+    Calculate molecular descriptors
+
+    Request body:
+    {
+        "smiles": "CCO"  # SMILES string
+    }
+    """
+    try:
+        data = request.json
+        smiles = data.get('smiles', '').strip()
+
+        if not smiles:
+            return jsonify({'error': 'SMILES string is required'}), 400
+
+        # Calculate descriptors
+        descriptors = bbb_predictor.calculate_molecular_descriptors(smiles)
+
+        return jsonify({
+            'smiles': smiles,
+            'descriptors': descriptors
+        })
+
+    except ValueError as e:
+        return jsonify({'error': f'Invalid SMILES: {str(e)}'}), 400
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/extract_ligand_smiles', methods=['POST'])
+def extract_ligand_smiles():
+    """
+    Extract SMILES from PDB ligand for BBB analysis
+
+    Request body:
+    {
+        "pdb_id": "1ATP",
+        "ligand_name": "ATP"
+    }
+    """
+    try:
+        from rdkit import Chem
+        from Bio.PDB import PDBParser
+
+        data = request.json
+        pdb_id = data.get('pdb_id', '').strip()
+        ligand_name = data.get('ligand_name', '').strip()
+
+        if not pdb_id or not ligand_name:
+            return jsonify({'error': 'pdb_id and ligand_name are required'}), 400
+
+        # Download PDB if needed
+        file_path, _ = download_pdb(pdb_id)
+
+        # Parse PDB
+        parser = PDBParser(QUIET=True)
+        structure = parser.get_structure(pdb_id, file_path)
+
+        # Find ligand
+        ligand_found = None
+        for model in structure:
+            for chain in model:
+                for residue in chain:
+                    if residue.resname == ligand_name:
+                        ligand_found = residue
+                        break
+                if ligand_found:
+                    break
+            if ligand_found:
+                break
+
+        if not ligand_found:
+            return jsonify({'error': f'Ligand {ligand_name} not found in {pdb_id}'}), 404
+
+        # Try to get SMILES (this is simplified - in production use PDB chemical component dictionary)
+        # For now, return info that SMILES extraction requires chemical component dictionary
+        return jsonify({
+            'pdb_id': pdb_id,
+            'ligand_name': ligand_name,
+            'message': 'Please enter SMILES manually or use PubChem/PDB chemical component dictionary',
+            'ligand_info': {
+                'name': ligand_name,
+                'chain': ligand_found.get_parent().id,
+                'resnum': ligand_found.id[1]
+            }
         })
 
     except Exception as e:
