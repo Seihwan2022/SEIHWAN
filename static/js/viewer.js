@@ -339,6 +339,301 @@ function showError(message) {
     }, 5000);
 }
 
+// Tab switching
+function switchTab(tabName) {
+    // Hide all tabs
+    document.querySelectorAll('.tab-content').forEach(tab => {
+        tab.classList.remove('active');
+    });
+
+    // Remove active class from all buttons
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.remove('active');
+    });
+
+    // Show selected tab
+    document.getElementById(`${tabName}-tab`).classList.add('active');
+
+    // Set active button
+    event.target.classList.add('active');
+}
+
+// Load example drug
+function loadExample(smiles, name) {
+    document.getElementById('smiles-input').value = smiles;
+    predictMetabolism();
+}
+
+// Predict drug metabolism
+async function predictMetabolism() {
+    const smilesInput = document.getElementById('smiles-input');
+    const smiles = smilesInput.value.trim();
+    const includePhaseII = document.getElementById('include-phase-ii').checked;
+
+    if (!smiles) {
+        showMetabolismError('SMILES 문자열을 입력하세요');
+        return;
+    }
+
+    // Show loading
+    document.getElementById('metabolism-loading').classList.remove('hidden');
+    document.getElementById('metabolism-error').classList.add('hidden');
+
+    // Hide all result sections
+    hideMetabolismResults();
+
+    try {
+        const response = await fetch('/api/predict_metabolism', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                smiles: smiles,
+                include_phase_ii: includePhaseII
+            })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || '대사 예측에 실패했습니다');
+        }
+
+        displayMetabolismResults(data);
+
+        // Also predict SOM
+        predictSOM(smiles);
+
+    } catch (error) {
+        showMetabolismError(error.message);
+    } finally {
+        document.getElementById('metabolism-loading').classList.add('hidden');
+    }
+}
+
+// Predict Sites of Metabolism
+async function predictSOM(smiles) {
+    try {
+        const response = await fetch('/api/predict_som', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ smiles: smiles })
+        });
+
+        const data = await response.json();
+
+        if (response.ok) {
+            displaySOMResults(data);
+        }
+    } catch (error) {
+        console.error('SOM prediction failed:', error);
+    }
+}
+
+// Display metabolism results
+function displayMetabolismResults(data) {
+    // Display parent drug
+    displayParentDrug(data);
+
+    // Display CYP450 substrates
+    displayCYP450Substrates(data.cyp450_substrate);
+
+    // Display metabolic stability
+    displayMetabolicStability(data.metabolic_stability);
+
+    // Display Phase I metabolites
+    if (data.phase_i_metabolites && data.phase_i_metabolites.length > 0) {
+        displayMetabolites(data.phase_i_metabolites, 'phase-i');
+    }
+
+    // Display Phase II metabolites
+    if (data.phase_ii_metabolites && data.phase_ii_metabolites.length > 0) {
+        displayMetabolites(data.phase_ii_metabolites, 'phase-ii');
+    }
+}
+
+// Display parent drug information
+function displayParentDrug(data) {
+    document.getElementById('parent-drug').style.display = 'block';
+    document.getElementById('parent-image').src = data.parent_image;
+
+    const propertiesDiv = document.getElementById('parent-properties');
+    const props = data.molecular_properties;
+
+    propertiesDiv.innerHTML = `
+        <div class="property-item">
+            <span class="property-label">분자량</span>
+            <span class="property-value">${props.molecular_weight} g/mol</span>
+        </div>
+        <div class="property-item">
+            <span class="property-label">LogP</span>
+            <span class="property-value">${props.logp}</span>
+        </div>
+        <div class="property-item">
+            <span class="property-label">H-결합 공여체</span>
+            <span class="property-value">${props.h_bond_donors}</span>
+        </div>
+        <div class="property-item">
+            <span class="property-label">H-결합 수용체</span>
+            <span class="property-value">${props.h_bond_acceptors}</span>
+        </div>
+        <div class="property-item">
+            <span class="property-label">회전 가능 결합</span>
+            <span class="property-value">${props.rotatable_bonds}</span>
+        </div>
+        <div class="property-item">
+            <span class="property-label">방향족 고리</span>
+            <span class="property-value">${props.aromatic_rings}</span>
+        </div>
+        <div class="property-item">
+            <span class="property-label">TPSA</span>
+            <span class="property-value">${props.tpsa} Ų</span>
+        </div>
+        <div class="property-item">
+            <span class="property-label">Fraction Csp3</span>
+            <span class="property-value">${props.fraction_csp3}</span>
+        </div>
+    `;
+}
+
+// Display CYP450 substrate predictions
+function displayCYP450Substrates(substrates) {
+    document.getElementById('cyp450-prediction').style.display = 'block';
+    const substratesDiv = document.getElementById('cyp450-substrates');
+
+    substratesDiv.innerHTML = '';
+
+    Object.entries(substrates).forEach(([enzyme, info]) => {
+        const card = document.createElement('div');
+        card.className = 'substrate-card';
+
+        const preferenceClass = `preference-${info.preference}`;
+
+        card.innerHTML = `
+            <h3>${enzyme}</h3>
+            <div class="probability-bar">
+                <div class="probability-fill" style="width: ${info.probability * 100}%"></div>
+            </div>
+            <p><strong>${(info.probability * 100).toFixed(0)}%</strong></p>
+            <span class="preference-badge ${preferenceClass}">${info.preference.toUpperCase()}</span>
+        `;
+
+        substratesDiv.appendChild(card);
+    });
+}
+
+// Display metabolic stability
+function displayMetabolicStability(stability) {
+    document.getElementById('stability-prediction').style.display = 'block';
+    const stabilityDiv = document.getElementById('stability-info');
+
+    const categoryColors = {
+        'high': '#2b8a3e',
+        'medium': '#e67700',
+        'low': '#c92a2a'
+    };
+
+    const color = categoryColors[stability.category];
+
+    stabilityDiv.innerHTML = `
+        <div class="stability-score">
+            <div class="score-circle" style="border-color: ${color}; color: ${color};">
+                ${stability.score}
+            </div>
+        </div>
+        <div class="stability-info">
+            <p><strong>안정성 범주:</strong> ${stability.category.toUpperCase()}</p>
+            <p><strong>설명:</strong> ${stability.description}</p>
+            <p><strong>예상 반감기:</strong> ${stability.predicted_half_life}</p>
+        </div>
+    `;
+}
+
+// Display metabolites
+function displayMetabolites(metabolites, phase) {
+    const sectionId = `${phase}-section`;
+    const metabolitesId = `${phase}-metabolites`;
+
+    document.getElementById(sectionId).style.display = 'block';
+    const metabolitesDiv = document.getElementById(metabolitesId);
+
+    metabolitesDiv.innerHTML = '';
+
+    metabolites.forEach((metabolite, index) => {
+        const card = document.createElement('div');
+        card.className = 'metabolite-card';
+
+        const enzymes = metabolite.enzyme.split(',').map(e => e.trim());
+        const enzymeBadges = enzymes.map(e =>
+            `<span class="enzyme-badge">${e}</span>`
+        ).join('');
+
+        card.innerHTML = `
+            <img src="${metabolite.image}" alt="${metabolite.reaction_name}">
+            <div class="metabolite-info">
+                <h4>${metabolite.reaction_name}</h4>
+                <p><strong>효소:</strong> ${enzymeBadges}</p>
+                <p><strong>설명:</strong> ${metabolite.description}</p>
+                <div class="smiles-text">${metabolite.smiles}</div>
+            </div>
+        `;
+
+        metabolitesDiv.appendChild(card);
+    });
+}
+
+// Display SOM results
+function displaySOMResults(data) {
+    if (!data.som_sites || data.som_sites.length === 0) {
+        return;
+    }
+
+    document.getElementById('som-section').style.display = 'block';
+    document.getElementById('som-image').src = data.highlighted_image;
+
+    const somList = document.getElementById('som-sites');
+    somList.innerHTML = '<h3>대사 사이트 상세 정보</h3>';
+
+    data.som_sites.slice(0, 10).forEach((site, index) => {
+        const item = document.createElement('div');
+        item.className = 'som-item';
+
+        item.innerHTML = `
+            <span class="som-score">스코어: ${site.score}</span>
+            <strong>${site.reaction_type}</strong>
+            <p><strong>효소:</strong> ${site.enzyme}</p>
+            <p><strong>설명:</strong> ${site.description}</p>
+            <p><strong>원자 인덱스:</strong> ${site.atom_indices.join(', ')}</p>
+        `;
+
+        somList.appendChild(item);
+    });
+}
+
+// Hide all metabolism results
+function hideMetabolismResults() {
+    document.getElementById('parent-drug').style.display = 'none';
+    document.getElementById('cyp450-prediction').style.display = 'none';
+    document.getElementById('stability-prediction').style.display = 'none';
+    document.getElementById('phase-i-section').style.display = 'none';
+    document.getElementById('phase-ii-section').style.display = 'none';
+    document.getElementById('som-section').style.display = 'none';
+}
+
+// Show metabolism error message
+function showMetabolismError(message) {
+    const errorDiv = document.getElementById('metabolism-error');
+    errorDiv.textContent = message;
+    errorDiv.classList.remove('hidden');
+
+    setTimeout(() => {
+        errorDiv.classList.add('hidden');
+    }, 5000);
+}
+
 // Initialize on page load
 document.addEventListener('DOMContentLoaded', () => {
     initViewer();
@@ -347,6 +642,13 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('pdb-input').addEventListener('keypress', (e) => {
         if (e.key === 'Enter') {
             loadPDB();
+        }
+    });
+
+    // Allow Enter key to predict metabolism
+    document.getElementById('smiles-input').addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') {
+            predictMetabolism();
         }
     });
 });

@@ -6,6 +6,7 @@ from Bio.PDB.Polypeptide import is_aa
 import numpy as np
 import os
 import tempfile
+from metabolism_predictor import predict_drug_metabolism, predict_metabolism_sites
 
 app = Flask(__name__)
 CORS(app)
@@ -229,6 +230,51 @@ def load_pdb():
             'pdb_id': pdb_id.upper(),
             'ligands': ligand_analysis
         })
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/predict_metabolism', methods=['POST'])
+def predict_metabolism():
+    """약물 대사 경로 및 대사체 예측"""
+    try:
+        data = request.json
+        smiles = data.get('smiles', '').strip()
+        include_phase_ii = data.get('include_phase_ii', False)
+
+        if not smiles:
+            return jsonify({'error': 'SMILES string is required'}), 400
+
+        # 대사 예측 수행
+        result = predict_drug_metabolism(smiles, include_phase_ii)
+
+        if 'error' in result:
+            return jsonify({'error': result['error']}), 400
+
+        return jsonify(result)
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/predict_som', methods=['POST'])
+def predict_som():
+    """대사 사이트 (Sites of Metabolism) 예측"""
+    try:
+        data = request.json
+        smiles = data.get('smiles', '').strip()
+
+        if not smiles:
+            return jsonify({'error': 'SMILES string is required'}), 400
+
+        # 대사 사이트 예측 수행
+        result = predict_metabolism_sites(smiles)
+
+        if 'error' in result:
+            return jsonify({'error': result['error']}), 400
+
+        return jsonify(result)
 
     except Exception as e:
         return jsonify({'error': str(e)}), 500
