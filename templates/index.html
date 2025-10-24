@@ -11,19 +11,27 @@
 <body>
     <div class="container">
         <header>
-            <h1>PDB 구조 및 리간드 상호작용 뷰어</h1>
-            <p>PDB 구조를 다운로드하고 저분자 리간드의 결합 부위 및 상호작용을 3D로 시각화합니다</p>
+            <h1>Cross-Attention 기반 DTI/DTA 예측 시스템</h1>
+            <p>3D 구조 정보와 약동학 데이터를 통합한 차세대 결합 친화도 예측</p>
         </header>
 
-        <div class="input-section">
-            <div class="input-group">
-                <label for="pdb-input">PDB ID 입력:</label>
-                <input type="text" id="pdb-input" placeholder="예: 1ATP, 3HHR, 6LU7" maxlength="4">
-                <button id="load-btn" onclick="loadPDB()">구조 로드</button>
-            </div>
-            <div id="loading" class="loading hidden">로딩 중...</div>
-            <div id="error-message" class="error-message hidden"></div>
+        <!-- Tab Navigation -->
+        <div class="tab-navigation">
+            <button class="tab-btn active" onclick="switchTab('pdb-viewer')">PDB 구조 뷰어</button>
+            <button class="tab-btn" onclick="switchTab('dti-predictor')">DTI/DTA 예측</button>
         </div>
+
+        <!-- PDB Viewer Tab -->
+        <div id="pdb-viewer-tab" class="tab-content active">
+            <div class="input-section">
+                <div class="input-group">
+                    <label for="pdb-input">PDB ID 입력:</label>
+                    <input type="text" id="pdb-input" placeholder="예: 1ATP, 3HHR, 6LU7" maxlength="4">
+                    <button id="load-btn" onclick="loadPDB()">구조 로드</button>
+                </div>
+                <div id="loading" class="loading hidden">로딩 중...</div>
+                <div id="error-message" class="error-message hidden"></div>
+            </div>
 
         <div class="main-content">
             <div class="viewer-section">
@@ -66,6 +74,42 @@
                             <h3>파이-파이 스태킹</h3>
                             <div id="pi-stacking" class="interaction-items"></div>
                         </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        </div>
+
+        <!-- DTI/DTA Predictor Tab -->
+        <div id="dti-predictor-tab" class="tab-content">
+            <div class="predictor-section">
+                <div class="input-panel">
+                    <h2>약물-표적 입력</h2>
+                    <div class="form-group">
+                        <label for="smiles-input">약물 SMILES:</label>
+                        <input type="text" id="smiles-input" placeholder="예: CC(=O)Oc1ccccc1C(=O)O (아스피린)">
+                        <small>SMILES 표기법으로 화합물 구조를 입력하세요</small>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="protein-input">표적 단백질 서열:</label>
+                        <textarea id="protein-input" rows="6" placeholder="단백질 아미노산 서열을 입력하세요 (FASTA 형식)"></textarea>
+                        <small>단일 문자 아미노산 코드 (예: MVLSPADKTN...)</small>
+                    </div>
+
+                    <div class="button-group">
+                        <button id="predict-btn" onclick="predictAffinity()">친화도 예측</button>
+                        <button onclick="loadExample()">예제 로드</button>
+                    </div>
+
+                    <div id="predict-loading" class="loading hidden">모델 실행 중...</div>
+                    <div id="predict-error" class="error-message hidden"></div>
+                </div>
+
+                <div class="results-panel">
+                    <h2>예측 결과</h2>
+                    <div id="prediction-results" class="results-content">
+                        <p class="placeholder">약물과 표적을 입력하고 '친화도 예측' 버튼을 클릭하세요</p>
                     </div>
                 </div>
             </div>

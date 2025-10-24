@@ -339,6 +339,142 @@ function showError(message) {
     }, 5000);
 }
 
+// Tab switching
+function switchTab(tabName) {
+    // Update tab buttons
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.remove('active');
+    });
+    event.target.classList.add('active');
+
+    // Update tab content
+    document.querySelectorAll('.tab-content').forEach(content => {
+        content.classList.remove('active');
+    });
+    document.getElementById(tabName + '-tab').classList.add('active');
+}
+
+// DTI/DTA Prediction functions
+async function predictAffinity() {
+    const smilesInput = document.getElementById('smiles-input').value.trim();
+    const proteinInput = document.getElementById('protein-input').value.trim();
+
+    if (!smilesInput || !proteinInput) {
+        showPredictError('SMILES와 단백질 서열을 모두 입력해주세요');
+        return;
+    }
+
+    // Show loading
+    document.getElementById('predict-loading').classList.remove('hidden');
+    document.getElementById('predict-error').classList.add('hidden');
+    document.getElementById('predict-btn').disabled = true;
+
+    try {
+        const response = await fetch('/api/predict_affinity', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                smiles: smilesInput,
+                protein_sequence: proteinInput
+            })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || '예측에 실패했습니다');
+        }
+
+        displayPredictionResults(data);
+
+    } catch (error) {
+        showPredictError(error.message);
+    } finally {
+        document.getElementById('predict-loading').classList.add('hidden');
+        document.getElementById('predict-btn').disabled = false;
+    }
+}
+
+function displayPredictionResults(data) {
+    const resultsDiv = document.getElementById('prediction-results');
+
+    const html = `
+        <div class="affinity-display">
+            <h3>결합 친화도 예측</h3>
+            <div class="affinity-value">${data.affinity}</div>
+            <div class="affinity-unit">${data.affinity_unit}</div>
+            <div class="binding-strength">${data.binding_strength}</div>
+        </div>
+
+        <h3 style="margin-bottom: 15px; color: #495057;">분자 특성</h3>
+        <div class="properties-grid">
+            <div class="property-card">
+                <div class="label">분자량</div>
+                <div class="value">${data.molecular_properties.molecular_weight || 'N/A'}</div>
+            </div>
+            <div class="property-card">
+                <div class="label">LogP</div>
+                <div class="value">${data.molecular_properties.logp || 'N/A'}</div>
+            </div>
+            <div class="property-card">
+                <div class="label">TPSA</div>
+                <div class="value">${data.molecular_properties.tpsa || 'N/A'}</div>
+            </div>
+            <div class="property-card">
+                <div class="label">수소결합 수용체</div>
+                <div class="value">${data.molecular_properties.num_hba || 'N/A'}</div>
+            </div>
+            <div class="property-card">
+                <div class="label">수소결합 공여체</div>
+                <div class="value">${data.molecular_properties.num_hbd || 'N/A'}</div>
+            </div>
+            <div class="property-card">
+                <div class="label">약물 유사성 (QED)</div>
+                <div class="value">${data.molecular_properties.qed || 'N/A'}</div>
+            </div>
+        </div>
+
+        <div class="notes-section">
+            <h4>참고 사항</h4>
+            <p><strong>pKd 설명:</strong> ${data.notes.pKd_explanation}</p>
+            <p><strong>해석:</strong> ${data.notes.interpretation}</p>
+            <p><strong>일반적인 범위:</strong> ${data.notes.typical_range}</p>
+        </div>
+
+        <div style="margin-top: 20px; padding: 15px; background: #f8f9fa; border-radius: 8px;">
+            <p style="font-size: 0.9em; color: #6c757d; margin-bottom: 8px;">
+                <strong>정규화 SMILES:</strong> <code style="background: white; padding: 4px 8px; border-radius: 4px;">${data.canonical_smiles}</code>
+            </p>
+            <p style="font-size: 0.9em; color: #6c757d;">
+                <strong>단백질 길이:</strong> ${data.protein_length} 아미노산
+            </p>
+        </div>
+    `;
+
+    resultsDiv.innerHTML = html;
+}
+
+function loadExample() {
+    // Example: Aspirin and COX-2 protein sequence (partial)
+    const exampleSMILES = 'CC(=O)Oc1ccccc1C(=O)O';  // Aspirin
+    const exampleProtein = 'MLARALLLCAVLALSHTANPCCSHPCQNRGVCMSVGFDQYKCDCTRTGFYGENCSTPEFLTRIKLFLKPTPNTVHYILTHFKGFWNVVNNIPFLRNAIMSYVLTSRSHLIDSPPTYNADYGYKSWEAFSNLSYYTRALPPVPDDCPTPLGVKGKKQLPDSNEIVEKLLLRRKFIPD';  // COX-2 partial sequence
+
+    document.getElementById('smiles-input').value = exampleSMILES;
+    document.getElementById('protein-input').value = exampleProtein;
+}
+
+function showPredictError(message) {
+    const errorDiv = document.getElementById('predict-error');
+    errorDiv.textContent = message;
+    errorDiv.classList.remove('hidden');
+
+    setTimeout(() => {
+        errorDiv.classList.add('hidden');
+    }, 5000);
+}
+
 // Initialize on page load
 document.addEventListener('DOMContentLoaded', () => {
     initViewer();
