@@ -14,6 +14,39 @@ CORS(app)
 PDB_DIR = "pdb_files"
 os.makedirs(PDB_DIR, exist_ok=True)
 
+# ADMET Predictor (lazy loading)
+_admet_predictor = None
+
+def get_admet_predictor():
+    """Get or initialize ADMET predictor"""
+    global _admet_predictor
+    if _admet_predictor is None:
+        try:
+            from admet_model.predictor import ADMETPredictor
+            from admet_model.model import ADMETMultitaskModel
+            from admet_model.features import MolecularFeatureExtractor
+
+            # Check if model exists
+            model_path = "checkpoints/best_model.pt"
+            if os.path.exists(model_path):
+                _admet_predictor = ADMETPredictor(model_path=model_path)
+                print(f"ADMET 모델 로드 완료: {model_path}")
+            else:
+                # Create demo model for testing
+                feature_extractor = MolecularFeatureExtractor()
+                input_dim = feature_extractor.get_feature_dim()
+                model = ADMETMultitaskModel(input_dim=input_dim)
+                _admet_predictor = ADMETPredictor(
+                    model=model,
+                    feature_extractor=feature_extractor
+                )
+                print("ADMET 데모 모델 사용 중 (랜덤 초기화)")
+        except Exception as e:
+            print(f"ADMET 모델 로드 실패: {e}")
+            _admet_predictor = None
+
+    return _admet_predictor
+
 
 def download_pdb(pdb_id):
     """Download PDB file from RCSB PDB database"""
@@ -229,6 +262,98 @@ def load_pdb():
             'pdb_id': pdb_id.upper(),
             'ligands': ligand_analysis
         })
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/predict_admet', methods=['POST'])
+def predict_admet():
+    """
+    ADMET 특성 예측 API
+
+    Request JSON:
+        {
+            "smiles": "CC(C)Cc1ccc(cc1)C(C)C(O)=O"
+        }
+
+    Response JSON:
+        {
+            "success": true,
+            "smiles": "...",
+            "predictions": {
+                "absorption": {...},
+                "distribution": {...},
+                "metabolism": {...},
+                "excretion": {...},
+                "toxicity": {...}
+            },
+            "drug_likeness": {...}
+        }
+    """
+    try:
+        data = request.json
+        smiles = data.get('smiles', '').strip()
+
+        if not smiles:
+            return jsonify({'error': 'SMILES string is required'}), 400
+
+        # Get ADMET predictor
+        predictor = get_admet_predictor()
+
+        if predictor is None:
+            return jsonify({
+                'error': 'ADMET model not available',
+                'message': 'Please train the model first using train_admet.py'
+            }), 503
+
+        # Predict ADMET properties
+        result = predictor.predict_single(smiles)
+
+        return jsonify(result)
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/predict_admet_batch', methods=['POST'])
+def predict_admet_batch():
+    """
+    배치 ADMET 예측 API
+
+    Request JSON:
+        {
+            "smiles_list": ["SMILES1", "SMILES2", ...]
+        }
+
+    Response JSON:
+        {
+            "results": [...]
+        }
+    """
+    try:
+        data = request.json
+        smiles_list = data.get('smiles_list', [])
+
+        if not smiles_list:
+            return jsonify({'error': 'smiles_list is required'}), 400
+
+        if not isinstance(smiles_list, list):
+            return jsonify({'error': 'smiles_list must be an array'}), 400
+
+        # Get ADMET predictor
+        predictor = get_admet_predictor()
+
+        if predictor is None:
+            return jsonify({
+                'error': 'ADMET model not available',
+                'message': 'Please train the model first using train_admet.py'
+            }), 503
+
+        # Predict ADMET properties for all molecules
+        results = predictor.predict_batch(smiles_list)
+
+        return jsonify({'results': results})
 
     except Exception as e:
         return jsonify({'error': str(e)}), 500
