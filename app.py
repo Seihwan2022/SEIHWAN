@@ -7,6 +7,11 @@ import numpy as np
 import os
 import tempfile
 
+# Import clinical trial prediction modules
+from models.clinical_trial_predictor import ClinicalTrialPredictor
+from utils.data_processor import DataProcessor
+from utils.strategy_generator import StrategyGenerator
+
 app = Flask(__name__)
 CORS(app)
 
@@ -232,6 +237,134 @@ def load_pdb():
 
     except Exception as e:
         return jsonify({'error': str(e)}), 500
+
+
+# Clinical Trial Prediction Endpoints
+
+# Initialize predictor
+predictor = ClinicalTrialPredictor()
+
+
+@app.route('/clinical-trial')
+def clinical_trial_page():
+    """Render clinical trial prediction page"""
+    return render_template('clinical_trial.html')
+
+
+@app.route('/api/predict_clinical_success', methods=['POST'])
+def predict_clinical_success():
+    """
+    Predict clinical trial success rates based on preclinical data
+    """
+    try:
+        data = request.json
+
+        # Validate input data
+        is_valid, errors = DataProcessor.validate_input_data(data)
+        if not is_valid:
+            return jsonify({
+                'error': 'Validation failed',
+                'details': errors
+            }), 400
+
+        # Normalize data
+        normalized_data = DataProcessor.normalize_input_data(data)
+
+        # Make prediction
+        predictions = predictor.predict_phase_success(
+            drug_properties=normalized_data['drug_properties'],
+            efficacy_data=normalized_data['efficacy_data'],
+            toxicity_data=normalized_data['toxicity_data'],
+            disease_area=normalized_data['disease_area'],
+            target_class=normalized_data['target_class'],
+            additional_factors=normalized_data.get('additional_factors', {})
+        )
+
+        # Generate recommendations
+        recommendations = predictor.generate_recommendations(
+            predictions,
+            normalized_data['disease_area'],
+            normalized_data['target_class']
+        )
+
+        # Generate comprehensive strategy
+        strategy = StrategyGenerator.generate_comprehensive_strategy(
+            predictions,
+            normalized_data['disease_area'],
+            normalized_data['target_class'],
+            predictions['risk_factors']
+        )
+
+        return jsonify({
+            'success': True,
+            'compound_name': data.get('compound_name', 'Unknown Compound'),
+            'predictions': predictions,
+            'recommendations': recommendations,
+            'development_strategy': strategy
+        })
+
+    except Exception as e:
+        return jsonify({
+            'error': 'Prediction failed',
+            'details': str(e)
+        }), 500
+
+
+@app.route('/api/example_data', methods=['GET'])
+def get_example_data():
+    """
+    Get example preclinical data for testing
+    """
+    try:
+        example = DataProcessor.get_example_data()
+        return jsonify({
+            'success': True,
+            'example_data': example
+        })
+    except Exception as e:
+        return jsonify({
+            'error': 'Failed to get example data',
+            'details': str(e)
+        }), 500
+
+
+@app.route('/api/field_descriptions', methods=['GET'])
+def get_field_descriptions():
+    """
+    Get descriptions for all input fields
+    """
+    try:
+        descriptions = DataProcessor.get_field_descriptions()
+        return jsonify({
+            'success': True,
+            'descriptions': descriptions
+        })
+    except Exception as e:
+        return jsonify({
+            'error': 'Failed to get field descriptions',
+            'details': str(e)
+        }), 500
+
+
+@app.route('/api/validate_data', methods=['POST'])
+def validate_data():
+    """
+    Validate preclinical data without making predictions
+    """
+    try:
+        data = request.json
+        is_valid, errors = DataProcessor.validate_input_data(data)
+
+        return jsonify({
+            'valid': is_valid,
+            'errors': errors
+        })
+
+    except Exception as e:
+        return jsonify({
+            'error': 'Validation failed',
+            'details': str(e)
+        }), 500
 
 
 if __name__ == '__main__':

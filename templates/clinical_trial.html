@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Clinical Trial Success Prediction AI</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/clinical_trial.css') }}">
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>임상시험 성공 확률 예측 AI</h1>
+            <p class="subtitle">전임상 데이터를 기반으로 Phase I/II/III 성공률을 예측하고 개발 전략을 제시합니다</p>
+            <nav>
+                <a href="/">PDB Viewer</a>
+                <a href="/clinical-trial" class="active">Clinical Trial Predictor</a>
+            </nav>
+        </header>
+
+        <div class="main-content">
+            <!-- Input Form Section -->
+            <div class="input-section">
+                <div class="section-header">
+                    <h2>전임상 데이터 입력</h2>
+                    <button id="loadExample" class="btn btn-secondary">예제 데이터 로드</button>
+                </div>
+
+                <form id="predictionForm">
+                    <!-- Compound Information -->
+                    <div class="form-group">
+                        <label for="compoundName">화합물 이름</label>
+                        <input type="text" id="compoundName" class="form-control" placeholder="예: Compound A">
+                    </div>
+
+                    <!-- Drug Properties -->
+                    <div class="form-section">
+                        <h3>약물 특성 (Drug Properties)</h3>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="molecularWeight">분자량 (Da)
+                                    <span class="info-icon" title="Molecular Weight: 300-500 Da optimal">?</span>
+                                </label>
+                                <input type="number" id="molecularWeight" step="0.1" class="form-control" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="logp">LogP (지질친화성)
+                                    <span class="info-icon" title="LogP: 2-3 optimal">?</span>
+                                </label>
+                                <input type="number" id="logp" step="0.1" class="form-control" required>
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="hDonors">H-Bond Donors
+                                    <span class="info-icon" title="≤5 optimal">?</span>
+                                </label>
+                                <input type="number" id="hDonors" class="form-control" value="2">
+                            </div>
+                            <div class="form-group">
+                                <label for="hAcceptors">H-Bond Acceptors
+                                    <span class="info-icon" title="≤10 optimal">?</span>
+                                </label>
+                                <input type="number" id="hAcceptors" class="form-control" value="5">
+                            </div>
+                            <div class="form-group">
+                                <label for="tpsa">TPSA (Ų)
+                                    <span class="info-icon" title="20-130 Ų optimal">?</span>
+                                </label>
+                                <input type="number" id="tpsa" step="0.1" class="form-control" value="75">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Efficacy Data -->
+                    <div class="form-section">
+                        <h3>효능 데이터 (Efficacy)</h3>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="ic50">IC50 (nM)
+                                    <span class="info-icon" title="Lower is better">?</span>
+                                </label>
+                                <input type="number" id="ic50" step="0.1" class="form-control">
+                            </div>
+                            <div class="form-group">
+                                <label for="selectivity">Selectivity Ratio
+                                    <span class="info-icon" title="Higher indicates better selectivity">?</span>
+                                </label>
+                                <input type="number" id="selectivity" step="0.1" class="form-control" value="10">
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="inVivoResponse">In Vivo Response (%)
+                                    <span class="info-icon" title="In vivo efficacy response rate">?</span>
+                                </label>
+                                <input type="number" id="inVivoResponse" min="0" max="100" class="form-control" value="50">
+                            </div>
+                            <div class="form-group">
+                                <label for="bioavailability">Oral Bioavailability (%)
+                                    <span class="info-icon" title="Oral bioavailability percentage">?</span>
+                                </label>
+                                <input type="number" id="bioavailability" min="0" max="100" class="form-control" value="30">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Toxicity Data -->
+                    <div class="form-section">
+                        <h3>독성 데이터 (Toxicity)</h3>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="therapeuticIndex">Therapeutic Index
+                                    <span class="info-icon" title="Higher is safer">?</span>
+                                </label>
+                                <input type="number" id="therapeuticIndex" step="0.1" class="form-control" value="10">
+                            </div>
+                            <div class="form-group">
+                                <label for="herg">hERG IC50 (µM)
+                                    <span class="info-icon" title="Higher indicates lower cardiac risk">?</span>
+                                </label>
+                                <input type="number" id="herg" step="0.1" class="form-control" value="10">
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="genotoxic">Genotoxic</label>
+                                <select id="genotoxic" class="form-control">
+                                    <option value="false">No</option>
+                                    <option value="true">Yes</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="hepatotoxicity">Hepatotoxicity Risk</label>
+                                <select id="hepatotoxicity" class="form-control">
+                                    <option value="low">Low</option>
+                                    <option value="medium">Medium</option>
+                                    <option value="high">High</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="noael">NOAEL (mg/kg)
+                                    <span class="info-icon" title="No Observed Adverse Effect Level">?</span>
+                                </label>
+                                <input type="number" id="noael" step="0.1" class="form-control" value="100">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Disease and Target -->
+                    <div class="form-section">
+                        <h3>질병 및 타겟 정보</h3>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="diseaseArea">Disease Area</label>
+                                <select id="diseaseArea" class="form-control" required>
+                                    <option value="">Select...</option>
+                                    <option value="oncology">Oncology</option>
+                                    <option value="cardiovascular">Cardiovascular</option>
+                                    <option value="neurology">Neurology</option>
+                                    <option value="infectious_disease">Infectious Disease</option>
+                                    <option value="metabolic">Metabolic</option>
+                                    <option value="rare_disease">Rare Disease</option>
+                                    <option value="immunology">Immunology</option>
+                                    <option value="other">Other</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="targetClass">Target Class</label>
+                                <select id="targetClass" class="form-control" required>
+                                    <option value="">Select...</option>
+                                    <option value="gpcr">GPCR</option>
+                                    <option value="kinase">Kinase</option>
+                                    <option value="ion_channel">Ion Channel</option>
+                                    <option value="nuclear_receptor">Nuclear Receptor</option>
+                                    <option value="protease">Protease</option>
+                                    <option value="unknown">Unknown</option>
+                                    <option value="other">Other</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Additional Factors -->
+                    <div class="form-section">
+                        <h3>추가 요인 (Additional Factors)</h3>
+                        <div class="checkbox-group">
+                            <label>
+                                <input type="checkbox" id="novelMechanism">
+                                Novel Mechanism of Action
+                            </label>
+                            <label>
+                                <input type="checkbox" id="biomarker">
+                                Biomarker Available
+                            </label>
+                            <label>
+                                <input type="checkbox" id="priorClinical">
+                                Prior Clinical Data Available
+                            </label>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary btn-large">성공 확률 예측</button>
+                </form>
+            </div>
+
+            <!-- Results Section -->
+            <div id="resultsSection" class="results-section" style="display: none;">
+                <h2>예측 결과</h2>
+
+                <!-- Success Probabilities -->
+                <div class="results-card">
+                    <h3>Phase별 성공 확률</h3>
+                    <div id="compoundInfo" class="compound-info"></div>
+                    <div class="probability-grid">
+                        <div class="probability-card">
+                            <h4>Phase I</h4>
+                            <div class="probability-value" id="phase1Prob">-</div>
+                            <div class="confidence-interval" id="phase1CI">-</div>
+                            <div class="probability-bar">
+                                <div class="probability-fill phase1" id="phase1Bar"></div>
+                            </div>
+                        </div>
+                        <div class="probability-card">
+                            <h4>Phase II</h4>
+                            <div class="probability-value" id="phase2Prob">-</div>
+                            <div class="confidence-interval" id="phase2CI">-</div>
+                            <div class="probability-bar">
+                                <div class="probability-fill phase2" id="phase2Bar"></div>
+                            </div>
+                        </div>
+                        <div class="probability-card">
+                            <h4>Phase III</h4>
+                            <div class="probability-value" id="phase3Prob">-</div>
+                            <div class="confidence-interval" id="phase3CI">-</div>
+                            <div class="probability-bar">
+                                <div class="probability-fill phase3" id="phase3Bar"></div>
+                            </div>
+                        </div>
+                        <div class="probability-card overall">
+                            <h4>Overall Success</h4>
+                            <div class="probability-value" id="overallProb">-</div>
+                            <div class="confidence-interval" id="overallCI">-</div>
+                            <div class="probability-bar">
+                                <div class="probability-fill overall" id="overallBar"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="probabilityChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Component Scores -->
+                <div class="results-card">
+                    <h3>구성 요소 점수</h3>
+                    <div class="scores-grid" id="scoresGrid"></div>
+                </div>
+
+                <!-- Risk Factors -->
+                <div class="results-card">
+                    <h3>위험 요인 (Risk Factors)</h3>
+                    <div id="riskFactors" class="risk-list"></div>
+                </div>
+
+                <!-- Recommendations -->
+                <div class="results-card">
+                    <h3>개발 전략 권장사항</h3>
+                    <div id="recommendations" class="recommendations-list"></div>
+                </div>
+
+                <!-- Development Timeline -->
+                <div class="results-card">
+                    <h3>개발 일정 (Timeline)</h3>
+                    <div id="timeline" class="timeline-container"></div>
+                </div>
+
+                <!-- Cost Estimates -->
+                <div class="results-card">
+                    <h3>개발 비용 추정 (Cost Estimates)</h3>
+                    <div id="costEstimates" class="cost-container"></div>
+                </div>
+
+                <!-- Trial Design Recommendations -->
+                <div class="results-card">
+                    <h3>임상시험 설계 권장사항</h3>
+                    <div id="trialDesign" class="trial-design-container"></div>
+                </div>
+
+                <!-- Risk Mitigation -->
+                <div class="results-card">
+                    <h3>위험 완화 계획</h3>
+                    <div id="riskMitigation" class="mitigation-container"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="loadingOverlay" class="loading-overlay" style="display: none;">
+        <div class="spinner"></div>
+        <p>예측 중...</p>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/clinical_trial.js') }}"></script>
+</body>
+</html>
