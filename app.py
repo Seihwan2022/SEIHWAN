@@ -6,6 +6,7 @@ from Bio.PDB.Polypeptide import is_aa
 import numpy as np
 import os
 import tempfile
+from xai_analysis import XAIBindingAnalyzer
 
 app = Flask(__name__)
 CORS(app)
@@ -209,6 +210,29 @@ def load_pdb():
             binding_site = find_binding_site(structure, ligand['residue'])
             interactions = detect_interactions(ligand['residue'], binding_site)
 
+            # Perform XAI analysis
+            xai_analyzer = XAIBindingAnalyzer(structure, [ligand['residue']])
+            binding_residues = [res['residue'] for res in binding_site]
+            xai_results = xai_analyzer.analyze_binding_mechanism(binding_residues, interactions)
+
+            # Format importance scores for frontend
+            importance_list = []
+            for res_id, score_data in xai_results['importance_scores'].items():
+                importance_list.append({
+                    'chain': score_data['chain'],
+                    'resname': score_data['resname'],
+                    'resnum': score_data['resnum'],
+                    'importance': round(score_data['importance'], 3),
+                    'energy': round(score_data['energy'], 2),
+                    'n_interactions': score_data['n_interactions'],
+                    'distance': round(score_data['distance'], 2)
+                })
+
+            # Format explanations
+            explanation_list = []
+            for res_id, explanation in xai_results['explanations'].items():
+                explanation_list.append(explanation)
+
             ligand_analysis.append({
                 'chain': ligand['chain'],
                 'resname': ligand['resname'],
@@ -221,7 +245,12 @@ def load_pdb():
                     }
                     for res in binding_site
                 ],
-                'interactions': interactions
+                'interactions': interactions,
+                'xai_analysis': {
+                    'importance_scores': importance_list,
+                    'explanations': explanation_list,
+                    'summary': xai_results['summary']
+                }
             })
 
         return jsonify({
