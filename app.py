@@ -6,6 +6,8 @@ from Bio.PDB.Polypeptide import is_aa
 import numpy as np
 import os
 import tempfile
+import urllib.parse
+import time
 
 app = Flask(__name__)
 CORS(app)
@@ -176,6 +178,111 @@ def index():
     return render_template('index.html')
 
 
+def search_chembl_substructure(smiles, max_results=50):
+    """Search ChEMBL for compounds containing the given substructure"""
+    try:
+        # URL encode the SMILES
+        encoded_smiles = urllib.parse.quote(smiles)
+
+        # ChEMBL API endpoint for substructure search
+        url = f"https://www.ebi.ac.uk/chembl/api/data/substructure/{encoded_smiles}.json"
+
+        response = requests.get(url, timeout=30)
+        response.raise_for_status()
+
+        data = response.json()
+        molecules = data.get('molecules', [])
+
+        # Limit results
+        molecules = molecules[:max_results]
+
+        # Format results
+        results = []
+        for mol in molecules:
+            results.append({
+                'chembl_id': mol.get('molecule_chembl_id', ''),
+                'smiles': mol.get('molecule_structures', {}).get('canonical_smiles', ''),
+                'molecular_formula': mol.get('molecule_properties', {}).get('full_molecular_formula', ''),
+                'molecular_weight': mol.get('molecule_properties', {}).get('full_mwt', ''),
+                'pref_name': mol.get('pref_name', 'N/A'),
+                'max_phase': mol.get('max_phase', 0)
+            })
+
+        return results
+    except Exception as e:
+        raise Exception(f"ChEMBL substructure search failed: {str(e)}")
+
+
+def search_chembl_similarity(smiles, similarity=70, max_results=50):
+    """Search ChEMBL for compounds similar to the given structure"""
+    try:
+        # URL encode the SMILES
+        encoded_smiles = urllib.parse.quote(smiles)
+
+        # ChEMBL API endpoint for similarity search
+        url = f"https://www.ebi.ac.uk/chembl/api/data/similarity/{encoded_smiles}/{similarity}.json"
+
+        response = requests.get(url, timeout=30)
+        response.raise_for_status()
+
+        data = response.json()
+        molecules = data.get('molecules', [])
+
+        # Limit results
+        molecules = molecules[:max_results]
+
+        # Format results
+        results = []
+        for mol in molecules:
+            results.append({
+                'chembl_id': mol.get('molecule_chembl_id', ''),
+                'smiles': mol.get('molecule_structures', {}).get('canonical_smiles', ''),
+                'molecular_formula': mol.get('molecule_properties', {}).get('full_molecular_formula', ''),
+                'molecular_weight': mol.get('molecule_properties', {}).get('full_mwt', ''),
+                'pref_name': mol.get('pref_name', 'N/A'),
+                'similarity': mol.get('similarity', 0),
+                'max_phase': mol.get('max_phase', 0)
+            })
+
+        return results
+    except Exception as e:
+        raise Exception(f"ChEMBL similarity search failed: {str(e)}")
+
+
+def search_chembl_text(query, max_results=50):
+    """Search ChEMBL by text (compound name, ChEMBL ID, etc.)"""
+    try:
+        # ChEMBL API endpoint for molecule search
+        url = "https://www.ebi.ac.uk/chembl/api/data/molecule.json"
+
+        params = {
+            'q': query,
+            'limit': max_results
+        }
+
+        response = requests.get(url, params=params, timeout=30)
+        response.raise_for_status()
+
+        data = response.json()
+        molecules = data.get('molecules', [])
+
+        # Format results
+        results = []
+        for mol in molecules:
+            results.append({
+                'chembl_id': mol.get('molecule_chembl_id', ''),
+                'smiles': mol.get('molecule_structures', {}).get('canonical_smiles', '') if mol.get('molecule_structures') else '',
+                'molecular_formula': mol.get('molecule_properties', {}).get('full_molecular_formula', '') if mol.get('molecule_properties') else '',
+                'molecular_weight': mol.get('molecule_properties', {}).get('full_mwt', '') if mol.get('molecule_properties') else '',
+                'pref_name': mol.get('pref_name', 'N/A'),
+                'max_phase': mol.get('max_phase', 0)
+            })
+
+        return results
+    except Exception as e:
+        raise Exception(f"ChEMBL text search failed: {str(e)}")
+
+
 @app.route('/api/load_pdb', methods=['POST'])
 def load_pdb():
     """Load PDB structure and analyze ligand interactions"""
@@ -228,6 +335,83 @@ def load_pdb():
             'pdb_content': pdb_content,
             'pdb_id': pdb_id.upper(),
             'ligands': ligand_analysis
+        })
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/search/substructure', methods=['POST'])
+def search_substructure():
+    """Search ChEMBL for compounds containing a substructure"""
+    try:
+        data = request.json
+        smiles = data.get('smiles', '').strip()
+        max_results = data.get('max_results', 50)
+
+        if not smiles:
+            return jsonify({'error': 'SMILES string is required'}), 400
+
+        results = search_chembl_substructure(smiles, max_results)
+
+        return jsonify({
+            'search_type': 'substructure',
+            'query': smiles,
+            'num_results': len(results),
+            'results': results
+        })
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/search/similarity', methods=['POST'])
+def search_similarity():
+    """Search ChEMBL for compounds similar to a given structure"""
+    try:
+        data = request.json
+        smiles = data.get('smiles', '').strip()
+        similarity = data.get('similarity', 70)
+        max_results = data.get('max_results', 50)
+
+        if not smiles:
+            return jsonify({'error': 'SMILES string is required'}), 400
+
+        if not 0 <= similarity <= 100:
+            return jsonify({'error': 'Similarity must be between 0 and 100'}), 400
+
+        results = search_chembl_similarity(smiles, similarity, max_results)
+
+        return jsonify({
+            'search_type': 'similarity',
+            'query': smiles,
+            'similarity_threshold': similarity,
+            'num_results': len(results),
+            'results': results
+        })
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/search/text', methods=['POST'])
+def search_text():
+    """Search ChEMBL by text (compound name, ChEMBL ID, etc.)"""
+    try:
+        data = request.json
+        query = data.get('query', '').strip()
+        max_results = data.get('max_results', 50)
+
+        if not query:
+            return jsonify({'error': 'Search query is required'}), 400
+
+        results = search_chembl_text(query, max_results)
+
+        return jsonify({
+            'search_type': 'text',
+            'query': query,
+            'num_results': len(results),
+            'results': results
         })
 
     except Exception as e:

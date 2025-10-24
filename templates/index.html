@@ -3,68 +3,137 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PDB 구조 및 리간드 상호작용 뷰어</title>
+    <title>ChEMBL 화학 구조 검색 & PDB 뷰어</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <script src="https://3Dmol.csb.pitt.edu/build/3Dmol-min.js"></script>
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://peter-ertl.com/jsme/JSME_2017-02-26/jsme/jsme.nocache.js"></script>
 </head>
 <body>
     <div class="container">
         <header>
-            <h1>PDB 구조 및 리간드 상호작용 뷰어</h1>
-            <p>PDB 구조를 다운로드하고 저분자 리간드의 결합 부위 및 상호작용을 3D로 시각화합니다</p>
+            <h1>ChEMBL 화학 구조 검색 & PDB 뷰어</h1>
+            <p>ChEMBL 데이터베이스에서 화학 구조를 검색하고 PDB 구조를 시각화합니다</p>
         </header>
 
-        <div class="input-section">
-            <div class="input-group">
-                <label for="pdb-input">PDB ID 입력:</label>
-                <input type="text" id="pdb-input" placeholder="예: 1ATP, 3HHR, 6LU7" maxlength="4">
-                <button id="load-btn" onclick="loadPDB()">구조 로드</button>
-            </div>
-            <div id="loading" class="loading hidden">로딩 중...</div>
-            <div id="error-message" class="error-message hidden"></div>
+        <div class="tabs">
+            <button class="tab-button active" onclick="switchTab('search')">화학 구조 검색</button>
+            <button class="tab-button" onclick="switchTab('pdb')">PDB 뷰어</button>
         </div>
 
-        <div class="main-content">
-            <div class="viewer-section">
-                <h2>3D 구조 뷰어</h2>
-                <div id="viewer-container"></div>
-                <div class="viewer-controls">
-                    <button onclick="resetView()">뷰 리셋</button>
-                    <button onclick="toggleSurface()">표면 토글</button>
-                    <button onclick="toggleInteractions()">상호작용 표시</button>
+        <!-- Chemical Structure Search Tab -->
+        <div id="search-tab" class="tab-content active">
+            <div class="search-section">
+                <div class="search-controls">
+                    <div class="search-type-selector">
+                        <label>검색 유형:</label>
+                        <label><input type="radio" name="search-type" value="substructure" checked> 부분구조</label>
+                        <label><input type="radio" name="search-type" value="similarity"> 유사구조</label>
+                        <label><input type="radio" name="search-type" value="text"> 텍스트</label>
+                    </div>
+
+                    <div id="structure-search-controls" class="structure-controls">
+                        <div class="editor-section">
+                            <h3>화학 구조 그리기</h3>
+                            <div id="jsme-container"></div>
+                            <div class="editor-buttons">
+                                <button onclick="clearStructure()">구조 지우기</button>
+                                <button onclick="getSmiles()">SMILES 가져오기</button>
+                            </div>
+                        </div>
+
+                        <div class="smiles-input-section">
+                            <label for="smiles-input">또는 SMILES 입력:</label>
+                            <input type="text" id="smiles-input" placeholder="예: CC(=O)Oc1ccccc1C(=O)O">
+                            <button onclick="loadStructure()">구조 로드</button>
+                        </div>
+
+                        <div id="similarity-controls" class="similarity-controls hidden">
+                            <label for="similarity-slider">유사도 임계값: <span id="similarity-value">70</span>%</label>
+                            <input type="range" id="similarity-slider" min="50" max="100" value="70" oninput="updateSimilarity(this.value)">
+                        </div>
+                    </div>
+
+                    <div id="text-search-controls" class="text-controls hidden">
+                        <label for="text-query">화합물 이름 또는 ChEMBL ID:</label>
+                        <input type="text" id="text-query" placeholder="예: aspirin, CHEMBL25">
+                    </div>
+
+                    <div class="search-button-section">
+                        <button id="search-btn" onclick="performSearch()">검색 실행</button>
+                        <label>
+                            최대 결과 수:
+                            <input type="number" id="max-results" value="50" min="1" max="100" style="width: 60px;">
+                        </label>
+                    </div>
+                </div>
+
+                <div id="search-loading" class="loading hidden">검색 중...</div>
+                <div id="search-error" class="error-message hidden"></div>
+
+                <div class="search-results-section">
+                    <div id="search-results-header" class="results-header hidden">
+                        <h2>검색 결과</h2>
+                        <p id="results-summary"></p>
+                    </div>
+                    <div id="search-results" class="search-results"></div>
                 </div>
             </div>
+        </div>
 
-            <div class="info-section">
-                <div class="ligand-info">
-                    <h2>리간드 정보</h2>
-                    <div id="ligand-list" class="info-content">
-                        <p class="placeholder">PDB ID를 입력하여 구조를 로드하세요</p>
+        <!-- PDB Viewer Tab -->
+        <div id="pdb-tab" class="tab-content">
+            <div class="input-section">
+                <div class="input-group">
+                    <label for="pdb-input">PDB ID 입력:</label>
+                    <input type="text" id="pdb-input" placeholder="예: 1ATP, 3HHR, 6LU7" maxlength="4">
+                    <button id="load-btn" onclick="loadPDB()">구조 로드</button>
+                </div>
+                <div id="loading" class="loading hidden">로딩 중...</div>
+                <div id="error-message" class="error-message hidden"></div>
+            </div>
+
+            <div class="main-content">
+                <div class="viewer-section">
+                    <h2>3D 구조 뷰어</h2>
+                    <div id="viewer-container"></div>
+                    <div class="viewer-controls">
+                        <button onclick="resetView()">뷰 리셋</button>
+                        <button onclick="toggleSurface()">표면 토글</button>
+                        <button onclick="toggleInteractions()">상호작용 표시</button>
                     </div>
                 </div>
 
-                <div class="binding-site-info">
-                    <h2>결합 부위 잔기</h2>
-                    <div id="binding-site-list" class="info-content">
-                        <p class="placeholder">리간드를 선택하면 결합 부위가 표시됩니다</p>
+                <div class="info-section">
+                    <div class="ligand-info">
+                        <h2>리간드 정보</h2>
+                        <div id="ligand-list" class="info-content">
+                            <p class="placeholder">PDB ID를 입력하여 구조를 로드하세요</p>
+                        </div>
                     </div>
-                </div>
 
-                <div class="interaction-info">
-                    <h2>상호작용 분석</h2>
-                    <div id="interaction-list" class="info-content">
-                        <div class="interaction-category">
-                            <h3>수소 결합</h3>
-                            <div id="h-bonds" class="interaction-items"></div>
+                    <div class="binding-site-info">
+                        <h2>결합 부위 잔기</h2>
+                        <div id="binding-site-list" class="info-content">
+                            <p class="placeholder">리간드를 선택하면 결합 부위가 표시됩니다</p>
                         </div>
-                        <div class="interaction-category">
-                            <h3>소수성 상호작용</h3>
-                            <div id="hydrophobic" class="interaction-items"></div>
-                        </div>
-                        <div class="interaction-category">
-                            <h3>파이-파이 스태킹</h3>
-                            <div id="pi-stacking" class="interaction-items"></div>
+                    </div>
+
+                    <div class="interaction-info">
+                        <h2>상호작용 분석</h2>
+                        <div id="interaction-list" class="info-content">
+                            <div class="interaction-category">
+                                <h3>수소 결합</h3>
+                                <div id="h-bonds" class="interaction-items"></div>
+                            </div>
+                            <div class="interaction-category">
+                                <h3>소수성 상호작용</h3>
+                                <div id="hydrophobic" class="interaction-items"></div>
+                            </div>
+                            <div class="interaction-category">
+                                <h3>파이-파이 스태킹</h3>
+                                <div id="pi-stacking" class="interaction-items"></div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -73,5 +142,6 @@
     </div>
 
     <script src="{{ url_for('static', filename='js/viewer.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/search.js') }}"></script>
 </body>
 </html>
