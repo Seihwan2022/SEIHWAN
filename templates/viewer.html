@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MolViewer - 고성능 분자 3D 뷰어</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/molviewer.css') }}">
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <div class="logo">
+            <h1>⚛️ MolViewer</h1>
+            <span class="subtitle">High-Performance Molecular 3D Viewer</span>
+        </div>
+        <div class="header-controls">
+            <input type="text" id="pdb-input" placeholder="PDB ID (예: 1ATP)" maxlength="4">
+            <button class="btn btn-primary" onclick="loadPDB()">구조 로드</button>
+            <button class="btn btn-secondary" onclick="uploadFile()">파일 업로드</button>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <div class="main-container">
+        <!-- Left Sidebar - Controls -->
+        <aside class="sidebar sidebar-left">
+            <div class="panel">
+                <h3>렌더링 모드</h3>
+                <div class="button-grid">
+                    <button class="mode-btn active" data-mode="ball-and-stick" onclick="setRenderMode(this, 'ball-and-stick')">
+                        <span class="icon">⚫</span>
+                        Ball & Stick
+                    </button>
+                    <button class="mode-btn" data-mode="stick" onclick="setRenderMode(this, 'stick')">
+                        <span class="icon">│</span>
+                        Stick
+                    </button>
+                    <button class="mode-btn" data-mode="spacefill" onclick="setRenderMode(this, 'spacefill')">
+                        <span class="icon">●</span>
+                        Spacefill
+                    </button>
+                    <button class="mode-btn" data-mode="cartoon" onclick="setRenderMode(this, 'cartoon')">
+                        <span class="icon">〰️</span>
+                        Cartoon
+                    </button>
+                    <button class="mode-btn" data-mode="ribbon" onclick="setRenderMode(this, 'ribbon')">
+                        <span class="icon">～</span>
+                        Ribbon
+                    </button>
+                    <button class="mode-btn" data-mode="surface" onclick="setRenderMode(this, 'surface')">
+                        <span class="icon">◐</span>
+                        Surface
+                    </button>
+                </div>
+            </div>
+
+            <div class="panel">
+                <h3>색상 스킴</h3>
+                <div class="button-grid">
+                    <button class="color-btn active" onclick="setColorScheme(this, 'element')">원소별</button>
+                    <button class="color-btn" onclick="setColorScheme(this, 'chain')">체인별</button>
+                    <button class="color-btn" onclick="setColorScheme(this, 'residue')">잔기별</button>
+                    <button class="color-btn" onclick="setColorScheme(this, 'rainbow')">레인보우</button>
+                    <button class="color-btn" onclick="setColorScheme(this, 'hydrophobic')">소수성</button>
+                    <button class="color-btn" onclick="setColorScheme(this, 'charge')">전하</button>
+                </div>
+            </div>
+
+            <div class="panel">
+                <h3>측정 도구</h3>
+                <div class="button-grid">
+                    <button class="tool-btn" onclick="setMeasurement('distance')">
+                        <span class="icon">↔️</span>
+                        거리
+                    </button>
+                    <button class="tool-btn" onclick="setMeasurement('angle')">
+                        <span class="icon">∠</span>
+                        각도
+                    </button>
+                    <button class="tool-btn" onclick="setMeasurement('dihedral')">
+                        <span class="icon">⟲</span>
+                        이면각
+                    </button>
+                    <button class="tool-btn" onclick="clearMeasurements()">
+                        <span class="icon">✕</span>
+                        지우기
+                    </button>
+                </div>
+            </div>
+
+            <div class="panel">
+                <h3>표시 옵션</h3>
+                <div class="checkbox-group">
+                    <label>
+                        <input type="checkbox" id="show-hydrogens" onchange="toggleHydrogens()">
+                        수소 표시
+                    </label>
+                    <label>
+                        <input type="checkbox" id="show-labels" onchange="toggleLabels()">
+                        레이블 표시
+                    </label>
+                    <label>
+                        <input type="checkbox" id="show-axes" onchange="toggleAxes()">
+                        좌표축 표시
+                    </label>
+                    <label>
+                        <input type="checkbox" id="auto-rotate" onchange="toggleAutoRotation()">
+                        자동 회전
+                    </label>
+                </div>
+            </div>
+
+            <div class="panel">
+                <h3>품질</h3>
+                <select id="quality-select" onchange="setQuality(this.value)">
+                    <option value="low">낮음 (빠름)</option>
+                    <option value="medium">중간</option>
+                    <option value="high" selected>높음</option>
+                    <option value="ultra">최고 (느림)</option>
+                </select>
+            </div>
+
+            <div class="panel">
+                <h3>카메라 제어</h3>
+                <div class="button-grid">
+                    <button class="btn-icon" onclick="resetView()" title="뷰 리셋">
+                        🔄 리셋
+                    </button>
+                    <button class="btn-icon" onclick="takeScreenshot()" title="스크린샷">
+                        📷 캡처
+                    </button>
+                    <button class="btn-icon" onclick="toggleFullscreen()" title="전체화면">
+                        ⛶ 전체화면
+                    </button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Center - 3D Viewer -->
+        <main class="viewer-main">
+            <div id="viewer-container" class="viewer-container"></div>
+
+            <!-- Loading Overlay -->
+            <div id="loading" class="loading-overlay hidden">
+                <div class="spinner"></div>
+                <p>구조를 로딩 중...</p>
+            </div>
+
+            <!-- Error Message -->
+            <div id="error-message" class="error-message hidden"></div>
+
+            <!-- Info Overlay -->
+            <div id="info-overlay" class="info-overlay">
+                <div class="info-item">
+                    <span class="info-label">원자:</span>
+                    <span id="atom-count">-</span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">결합:</span>
+                    <span id="bond-count">-</span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">잔기:</span>
+                    <span id="residue-count">-</span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">FPS:</span>
+                    <span id="fps-counter">60</span>
+                </div>
+            </div>
+
+            <!-- Atom Tooltip -->
+            <div id="atom-tooltip" class="atom-tooltip hidden"></div>
+
+            <!-- Measurement Display -->
+            <div id="measurement-display" class="measurement-display"></div>
+        </main>
+
+        <!-- Right Sidebar - Information -->
+        <aside class="sidebar sidebar-right">
+            <div class="panel">
+                <h3>분자 정보</h3>
+                <div id="molecule-info">
+                    <p class="placeholder">PDB 구조를 로드하세요</p>
+                </div>
+            </div>
+
+            <div class="panel">
+                <h3>리간드</h3>
+                <div id="ligand-list">
+                    <p class="placeholder">리간드 정보 없음</p>
+                </div>
+            </div>
+
+            <div class="panel">
+                <h3>결합 부위</h3>
+                <div id="binding-site-list">
+                    <p class="placeholder">결합 부위 정보 없음</p>
+                </div>
+            </div>
+
+            <div class="panel panel-collapsible">
+                <h3 onclick="togglePanel(this)">
+                    상호작용
+                    <span class="toggle-icon">▼</span>
+                </h3>
+                <div class="panel-content">
+                    <h4>수소 결합</h4>
+                    <div id="h-bonds" class="interaction-list">
+                        <p class="placeholder">없음</p>
+                    </div>
+
+                    <h4>소수성 상호작용</h4>
+                    <div id="hydrophobic" class="interaction-list">
+                        <p class="placeholder">없음</p>
+                    </div>
+
+                    <h4>π-π 스태킹</h4>
+                    <div id="pi-stacking" class="interaction-list">
+                        <p class="placeholder">없음</p>
+                    </div>
+
+                    <h4>염다리</h4>
+                    <div id="salt-bridges" class="interaction-list">
+                        <p class="placeholder">없음</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel">
+                <h3>선택된 원자</h3>
+                <div id="selection-info">
+                    <p class="placeholder">원자를 클릭하여 선택하세요</p>
+                </div>
+            </div>
+        </aside>
+    </div>
+
+    <!-- File Upload Modal -->
+    <div id="upload-modal" class="modal hidden">
+        <div class="modal-content">
+            <h2>파일 업로드</h2>
+            <p>PDB, MOL2, SDF, mmCIF 파일을 업로드하세요</p>
+            <input type="file" id="file-input" accept=".pdb,.mol2,.sdf,.cif">
+            <div class="modal-actions">
+                <button class="btn btn-primary" onclick="handleFileUpload()">업로드</button>
+                <button class="btn btn-secondary" onclick="closeModal()">취소</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script type="module" src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

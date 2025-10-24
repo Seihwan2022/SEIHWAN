@@ -172,8 +172,14 @@ def detect_interactions(ligand_residue, binding_residues):
 
 @app.route('/')
 def index():
-    """Render main page"""
+    """Render legacy viewer page"""
     return render_template('index.html')
+
+
+@app.route('/viewer')
+def viewer():
+    """Render new advanced viewer page"""
+    return render_template('viewer.html')
 
 
 @app.route('/api/load_pdb', methods=['POST'])
