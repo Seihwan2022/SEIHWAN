@@ -30,3 +30,30 @@ instance/
 htmlcov/
 *.log
 pdb_files/
+
+# ML specific
+models/
+data/
+results/
+*.pth
+*.pt
+*.pkl
+*.h5
+*.ckpt
+*.npy
+*.npz
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb
+
+# VSCode
+.vscode/
+
+# MacOS
+.DS_Store
+
+# Temporary files
+*.tmp
+*.bak
+*~
