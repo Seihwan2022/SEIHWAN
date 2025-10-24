@@ -172,8 +172,14 @@ def detect_interactions(ligand_residue, binding_residues):
 
 @app.route('/')
 def index():
-    """Render main page"""
+    """Render main page (PDB Viewer)"""
     return render_template('index.html')
+
+
+@app.route('/chemdraw')
+def chemdraw():
+    """Render 2D Chemical Structure Editor"""
+    return render_template('chemdraw.html')
 
 
 @app.route('/api/load_pdb', methods=['POST'])

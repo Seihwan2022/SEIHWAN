@@ -1,9 +1,37 @@
-# PDB 구조 및 리간드 상호작용 뷰어
+# SEIHWAN - 화학 구조 분석 플랫폼
 
-PDB 구조를 다운로드하고 저분자 리간드(ligand)의 결합 부위 및 상호작용을 3D로 시각화하는 웹 애플리케이션입니다.
+PDB 구조 뷰어 및 2D 화학 구조 편집기를 통합한 웹 기반 화학 구조 분석 도구입니다.
 
 ## 주요 기능
 
+### 1. 2D Chemical Structure Editor (ChemDraw)
+- **완전한 화학 구조 편집**: ChemDraw, Biovia Draw 스타일의 전문적인 2D 화학 구조 편집기
+- **원자 및 결합 그리기**:
+  - 다양한 원소 지원 (C, N, O, S, P, F, Cl, Br, I, H 등)
+  - 결합 타입: 단일, 이중, 삼중, 방향족 결합
+  - 입체화학: 쐐기형 결합(wedge), 해시 결합(hash)
+- **고리 구조 템플릿**:
+  - 3~8각형 고리 (cyclopropane ~ cyclooctane)
+  - 벤젠 고리
+  - 융합 고리 구조
+- **작용기 템플릿**: 카르복실기(-COOH), 아미노기(-NH2), 하이드록실기(-OH), 메틸기(-CH3), 페닐기(-Ph) 등
+- **전하 및 라디칼**: 양이온, 음이온, 라디칼 표시
+- **파일 입출력**:
+  - MOL/SDF 파일 가져오기/내보내기
+  - SMILES 문자열 가져오기/내보내기
+  - PNG, SVG 이미지 내보내기
+- **분자 정보**:
+  - 자동 분자식 계산 (Hill notation)
+  - 분자량 계산
+  - 원자/결합/고리 개수 통계
+- **편집 기능**:
+  - 선택, 이동, 복사, 붙여넣기
+  - 되돌리기/다시하기 (Undo/Redo)
+  - 구조 자동 정리 (Clean Up)
+  - 확대/축소 및 화면 맞춤
+- **키보드 단축키**: Ctrl+Z (Undo), Ctrl+Y (Redo), Ctrl+C/V (Copy/Paste), Del (Delete) 등
+
+### 2. PDB 구조 뷰어
 - **PDB 구조 다운로드**: RCSB PDB 데이터베이스에서 구조 파일 자동 다운로드
 - **리간드 탐지**: PDB 구조 내 저분자 리간드 자동 식별
 - **결합 부위 분석**: 리간드 주변 5Å 이내의 단백질 잔기 탐지
@@ -63,10 +91,47 @@ python app.py
 
 서버가 시작되면 브라우저에서 다음 주소로 접속:
 ```
-http://localhost:5000
+http://localhost:5000          # PDB 구조 뷰어
+http://localhost:5000/chemdraw # 2D 화학 구조 편집기
 ```
 
 ## 사용 방법
+
+### 2D Chemical Structure Editor
+
+1. **도구 선택**:
+   - 왼쪽 툴바에서 원하는 도구 선택
+   - 원자 버튼을 클릭하여 원소 선택
+   - 결합 도구로 단일/이중/삼중 결합 그리기
+
+2. **구조 그리기**:
+   - 캔버스를 클릭하여 원자 추가
+   - 원자에서 드래그하여 결합 생성
+   - 기존 원자를 클릭하여 원소 변경
+   - 고리 템플릿을 클릭하여 고리 구조 추가
+
+3. **편집 기능**:
+   - 선택 도구로 원자/결합 선택
+   - 드래그하여 이동
+   - Delete 키로 삭제
+   - Ctrl+C/V로 복사/붙여넣기
+
+4. **파일 작업**:
+   - 우측 패널에서 Import/Export SMILES
+   - Import/Export MOL 파일
+   - 상단 툴바에서 PNG/SVG로 내보내기
+
+5. **키보드 단축키**:
+   - `V`: 선택 도구
+   - `M`: 이동 도구
+   - `E`: 지우개 도구
+   - `1/2/3`: 단일/이중/삼중 결합
+   - `Ctrl+Z/Y`: 되돌리기/다시하기
+   - `Ctrl+S`: 저장
+   - `+/-`: 확대/축소
+   - `Del`: 선택 항목 삭제
+
+### PDB 구조 뷰어
 
 1. **PDB ID 입력**:
    - 4자리 PDB ID를 입력 (예: 1ATP, 3HHR, 6LU7)
@@ -134,18 +199,28 @@ PDB 구조를 로드하고 리간드 상호작용을 분석합니다.
 
 ```
 SEIHWAN/
-├── app.py                 # Flask 백엔드 메인 파일
-├── requirements.txt       # Python 의존성
-├── .gitignore            # Git 무시 파일 목록
-├── README.md             # 프로젝트 문서
+├── app.py                        # Flask 백엔드 메인 파일
+├── requirements.txt              # Python 의존성
+├── .gitignore                    # Git 무시 파일 목록
+├── README.md                     # 프로젝트 문서
 ├── templates/
-│   └── index.html        # 메인 HTML 페이지
+│   ├── index.html                # PDB 뷰어 HTML 페이지
+│   └── chemdraw.html             # 2D 화학 구조 편집기 HTML 페이지
 ├── static/
 │   ├── css/
-│   │   └── style.css     # 스타일시트
+│   │   ├── style.css             # PDB 뷰어 스타일시트
+│   │   └── chemdraw.css          # ChemDraw 스타일시트
 │   └── js/
-│       └── viewer.js     # 3D 뷰어 및 클라이언트 로직
-└── pdb_files/            # 다운로드된 PDB 파일 저장 (자동 생성)
+│       ├── viewer.js             # 3D 뷰어 클라이언트 로직
+│       └── chemdraw/
+│           ├── atom.js           # 원자 클래스
+│           ├── bond.js           # 결합 클래스
+│           ├── molecule.js       # 분자 클래스
+│           ├── tools.js          # 도구 유틸리티
+│           ├── templates.js      # 구조 템플릿
+│           ├── fileio.js         # 파일 입출력 (MOL, SMILES, SVG)
+│           └── chemdraw.js       # 메인 편집기 애플리케이션
+└── pdb_files/                    # 다운로드된 PDB 파일 저장 (자동 생성)
 ```
 
 ## 주요 기능 설명
