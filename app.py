@@ -7,12 +7,23 @@ import numpy as np
 import os
 import tempfile
 
+# Import ML models for peptide design
+from ml_models.peptide_generator import PeptideGenerator
+from ml_models.binding_predictor import MultiTargetBindingPredictor
+from ml_models.sequence_optimizer import SequenceOptimizer
+from database import Database
+
 app = Flask(__name__)
 CORS(app)
 
 # Create directory for storing PDB files
 PDB_DIR = "pdb_files"
 os.makedirs(PDB_DIR, exist_ok=True)
+
+# Initialize ML models and database
+peptide_generator = PeptideGenerator(max_length=50, temperature=1.0)
+binding_predictor = MultiTargetBindingPredictor()
+db = Database('peptide_design.db')
 
 
 def download_pdb(pdb_id):
@@ -228,6 +239,353 @@ def load_pdb():
             'pdb_content': pdb_content,
             'pdb_id': pdb_id.upper(),
             'ligands': ligand_analysis
+        })
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/peptide/generate', methods=['POST'])
+def generate_peptides():
+    """Generate peptide sequences with desired properties"""
+    try:
+        data = request.json
+        num_sequences = data.get('num_sequences', 10)
+        min_length = data.get('min_length', 10)
+        max_length = data.get('max_length', 30)
+        properties = data.get('properties', {})
+
+        # Generate sequences
+        sequences = peptide_generator.generate(
+            num_sequences=num_sequences,
+            length_range=(min_length, max_length),
+            target_properties=properties if properties else None
+        )
+
+        # Calculate properties for each sequence
+        results = []
+        for seq in sequences:
+            props = peptide_generator.calculate_properties(seq)
+
+            # Store in database
+            peptide_id = db.add_peptide(seq, props)
+
+            results.append({
+                'sequence': seq,
+                'properties': props,
+                'id': peptide_id
+            })
+
+        return jsonify({
+            'success': True,
+            'peptides': results
+        })
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/peptide/predict', methods=['POST'])
+def predict_binding():
+    """Predict binding affinity to multiple targets"""
+    try:
+        data = request.json
+        sequence = data.get('sequence', '').strip()
+        target_ids = data.get('target_ids', [])
+
+        if not sequence:
+            return jsonify({'error': 'Sequence is required'}), 400
+
+        if not target_ids:
+            return jsonify({'error': 'At least one target is required'}), 400
+
+        # Make predictions
+        predictions = binding_predictor.predict(sequence, target_ids)
+
+        # Store peptide and predictions
+        props = peptide_generator.calculate_properties(sequence)
+        peptide_id = db.add_peptide(sequence, props)
+
+        results = []
+        for pred in predictions:
+            # Get target DB ID
+            target_info = db.get_target_by_id(pred.target_id)
+            if target_info:
+                db.add_prediction(
+                    peptide_id,
+                    target_info['id'],
+                    pred.binding_score,
+                    pred.confidence,
+                    pred.predicted_kd
+                )
+
+            results.append({
+                'target_id': pred.target_id,
+                'target_name': pred.target_name,
+                'binding_score': pred.binding_score,
+                'confidence': pred.confidence,
+                'predicted_kd': pred.predicted_kd
+            })
+
+        # Calculate combined multi-target score
+        weights = data.get('weights')
+        multi_score = binding_predictor.predict_multi_target_score(
+            sequence, target_ids, weights
+        )
+
+        return jsonify({
+            'success': True,
+            'sequence': sequence,
+            'predictions': results,
+            'multi_target_score': multi_score
+        })
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/peptide/optimize', methods=['POST'])
+def optimize_sequence():
+    """Optimize peptide sequence for multi-target binding"""
+    try:
+        data = request.json
+        initial_sequence = data.get('sequence', '').strip()
+        target_ids = data.get('target_ids', [])
+        method = data.get('method', 'genetic')  # genetic, annealing, hill_climbing
+        weights = data.get('weights')
+
+        if not initial_sequence:
+            return jsonify({'error': 'Initial sequence is required'}), 400
+
+        if not target_ids:
+            return jsonify({'error': 'At least one target is required'}), 400
+
+        # Define scoring function for optimization
+        def scoring_func(seq):
+            return binding_predictor.predict_multi_target_score(seq, target_ids, weights)
+
+        # Create optimizer
+        optimizer = SequenceOptimizer(
+            scoring_function=scoring_func,
+            mutation_rate=data.get('mutation_rate', 0.1),
+            max_iterations=data.get('max_iterations', 100)
+        )
+
+        # Run optimization
+        if method == 'genetic':
+            result = optimizer.optimize_genetic_algorithm(
+                initial_sequence,
+                population_size=data.get('population_size', 50)
+            )
+        elif method == 'annealing':
+            result = optimizer.optimize_simulated_annealing(initial_sequence)
+        elif method == 'hill_climbing':
+            result = optimizer.optimize_hill_climbing(initial_sequence)
+        else:
+            return jsonify({'error': f'Unknown optimization method: {method}'}), 400
+
+        # Calculate properties of optimized sequence
+        opt_props = peptide_generator.calculate_properties(result.optimized_sequence)
+        init_props = peptide_generator.calculate_properties(initial_sequence)
+
+        # Store in database
+        init_peptide_id = db.add_peptide(initial_sequence, init_props)
+        opt_peptide_id = db.add_peptide(result.optimized_sequence, opt_props)
+
+        db.add_optimization_history(
+            init_peptide_id,
+            opt_peptide_id,
+            method,
+            result.initial_score,
+            result.final_score,
+            result.iterations,
+            result.score_history
+        )
+
+        return jsonify({
+            'success': True,
+            'initial_sequence': initial_sequence,
+            'optimized_sequence': result.optimized_sequence,
+            'initial_score': result.initial_score,
+            'final_score': result.final_score,
+            'improvement': result.final_score - result.initial_score,
+            'iterations': result.iterations,
+            'score_history': result.score_history,
+            'initial_properties': init_props,
+            'optimized_properties': opt_props
+        })
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/peptide/design', methods=['POST'])
+def design_multi_target_peptides():
+    """
+    Complete pipeline: Generate, predict, and optimize peptides for multiple targets
+    """
+    try:
+        data = request.json
+        target_ids = data.get('target_ids', [])
+        num_sequences = data.get('num_sequences', 20)
+        optimize_top = data.get('optimize_top', 5)
+        session_name = data.get('session_name', 'Untitled Session')
+
+        if not target_ids:
+            return jsonify({'error': 'At least one target is required'}), 400
+
+        # Create design session
+        session_id = db.create_design_session(
+            session_name,
+            target_ids,
+            {
+                'num_sequences': num_sequences,
+                'optimize_top': optimize_top,
+                'generation_params': data.get('generation_params', {})
+            }
+        )
+
+        # Step 1: Generate initial sequences
+        sequences = peptide_generator.generate(
+            num_sequences=num_sequences,
+            length_range=(data.get('min_length', 10), data.get('max_length', 30)),
+            target_properties=data.get('properties')
+        )
+
+        # Step 2: Score all sequences
+        def scoring_func(seq):
+            return binding_predictor.predict_multi_target_score(
+                seq, target_ids, data.get('weights')
+            )
+
+        scored = [(seq, scoring_func(seq)) for seq in sequences]
+        scored.sort(key=lambda x: x[1], reverse=True)
+
+        # Step 3: Optimize top sequences
+        optimizer = SequenceOptimizer(
+            scoring_function=scoring_func,
+            mutation_rate=0.1,
+            max_iterations=50
+        )
+
+        optimized_results = []
+        for seq, score in scored[:optimize_top]:
+            result = optimizer.optimize_genetic_algorithm(seq, population_size=30)
+            optimized_results.append({
+                'initial_sequence': seq,
+                'optimized_sequence': result.optimized_sequence,
+                'initial_score': result.initial_score,
+                'final_score': result.final_score,
+                'improvement': result.final_score - result.initial_score
+            })
+
+        # Find overall best
+        best = max(optimized_results, key=lambda x: x['final_score'])
+        best_props = peptide_generator.calculate_properties(best['optimized_sequence'])
+        best_peptide_id = db.add_peptide(best['optimized_sequence'], best_props)
+
+        # Update session
+        db.update_design_session(
+            session_id,
+            best_peptide_id,
+            best['final_score'],
+            num_sequences
+        )
+
+        return jsonify({
+            'success': True,
+            'session_id': session_id,
+            'session_name': session_name,
+            'initial_sequences': [{'sequence': s, 'score': sc} for s, sc in scored],
+            'optimized_results': optimized_results,
+            'best_sequence': best['optimized_sequence'],
+            'best_score': best['final_score'],
+            'best_properties': best_props
+        })
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/targets', methods=['GET'])
+def get_targets():
+    """Get all available targets"""
+    try:
+        targets = list(binding_predictor.targets.values())
+        return jsonify({
+            'success': True,
+            'targets': targets
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/targets/add', methods=['POST'])
+def add_target():
+    """Add a new protein target"""
+    try:
+        data = request.json
+        target_id = data.get('target_id', '').strip()
+        name = data.get('name', '').strip()
+        sequence = data.get('sequence')
+        pdb_id = data.get('pdb_id')
+        binding_site = data.get('binding_site')
+
+        if not target_id or not name:
+            return jsonify({'error': 'Target ID and name are required'}), 400
+
+        # Add to predictor
+        binding_predictor.add_target(target_id, name, sequence, binding_site)
+
+        # Add to database
+        db_id = db.add_target(
+            target_id,
+            name,
+            sequence,
+            pdb_id,
+            binding_site,
+            data.get('description')
+        )
+
+        return jsonify({
+            'success': True,
+            'message': f'Target {target_id} added successfully',
+            'db_id': db_id
+        })
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/sessions', methods=['GET'])
+def get_sessions():
+    """Get design session history"""
+    try:
+        sessions = db.get_design_sessions(limit=20)
+        return jsonify({
+            'success': True,
+            'sessions': sessions
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/peptides/top', methods=['POST'])
+def get_top_peptides():
+    """Get top peptides for given targets"""
+    try:
+        data = request.json
+        target_ids = data.get('target_ids', [])
+        limit = data.get('limit', 10)
+
+        if not target_ids:
+            return jsonify({'error': 'Target IDs are required'}), 400
+
+        peptides = db.get_top_peptides(target_ids, limit)
+
+        return jsonify({
+            'success': True,
+            'peptides': peptides
         })
 
     except Exception as e:

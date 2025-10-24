@@ -3,29 +3,139 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PDB 구조 및 리간드 상호작용 뷰어</title>
+    <title>다중 타겟 펩타이드 약물 설계 AI</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <script src="https://3Dmol.csb.pitt.edu/build/3Dmol-min.js"></script>
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
     <div class="container">
         <header>
-            <h1>PDB 구조 및 리간드 상호작용 뷰어</h1>
-            <p>PDB 구조를 다운로드하고 저분자 리간드의 결합 부위 및 상호작용을 3D로 시각화합니다</p>
+            <h1>다중 타겟 펩타이드 약물 설계 AI</h1>
+            <p>여러 타겟 단백질에 동시 작용하는 펩타이드 서열을 생성하는 생성 모델</p>
         </header>
 
-        <div class="input-section">
-            <div class="input-group">
-                <label for="pdb-input">PDB ID 입력:</label>
-                <input type="text" id="pdb-input" placeholder="예: 1ATP, 3HHR, 6LU7" maxlength="4">
-                <button id="load-btn" onclick="loadPDB()">구조 로드</button>
-            </div>
-            <div id="loading" class="loading hidden">로딩 중...</div>
-            <div id="error-message" class="error-message hidden"></div>
+        <!-- Navigation Tabs -->
+        <div class="tabs">
+            <button class="tab-button active" onclick="switchTab('design')">펩타이드 설계</button>
+            <button class="tab-button" onclick="switchTab('viewer')">구조 뷰어</button>
+            <button class="tab-button" onclick="switchTab('targets')">타겟 관리</button>
+            <button class="tab-button" onclick="switchTab('history')">설계 기록</button>
         </div>
 
-        <div class="main-content">
+        <!-- Peptide Design Tab -->
+        <div id="design-tab" class="tab-content active">
+            <div class="design-panel">
+                <h2>다중 타겟 펩타이드 설계</h2>
+
+                <div class="design-section">
+                    <h3>1. 타겟 선택</h3>
+                    <div id="target-selection">
+                        <div class="target-input-group">
+                            <label>타겟 ID:</label>
+                            <input type="text" id="target-id" placeholder="예: 1ATP">
+                            <label>타겟 이름:</label>
+                            <input type="text" id="target-name" placeholder="예: Kinase A">
+                            <label>가중치:</label>
+                            <input type="number" id="target-weight" value="1.0" min="0" max="1" step="0.1">
+                            <button onclick="addTargetToDesign()">타겟 추가</button>
+                        </div>
+                        <div id="selected-targets" class="selected-targets"></div>
+                    </div>
+                </div>
+
+                <div class="design-section">
+                    <h3>2. 생성 파라미터</h3>
+                    <div class="parameter-grid">
+                        <div class="param-group">
+                            <label>생성 서열 수:</label>
+                            <input type="number" id="num-sequences" value="20" min="1" max="100">
+                        </div>
+                        <div class="param-group">
+                            <label>최소 길이:</label>
+                            <input type="number" id="min-length" value="10" min="5" max="50">
+                        </div>
+                        <div class="param-group">
+                            <label>최대 길이:</label>
+                            <input type="number" id="max-length" value="30" min="5" max="50">
+                        </div>
+                        <div class="param-group">
+                            <label>최적화할 서열 수:</label>
+                            <input type="number" id="optimize-top" value="5" min="1" max="20">
+                        </div>
+                    </div>
+
+                    <div class="property-controls">
+                        <h4>목표 물리화학적 특성 (선택사항)</h4>
+                        <div class="param-group">
+                            <label>소수성 (0-1):</label>
+                            <input type="number" id="prop-hydrophobicity" min="0" max="1" step="0.1" placeholder="기본값">
+                        </div>
+                        <div class="param-group">
+                            <label>전하 (-1 to 1):</label>
+                            <input type="number" id="prop-charge" min="-1" max="1" step="0.1" placeholder="기본값">
+                        </div>
+                        <div class="param-group">
+                            <label>방향족성 (0-1):</label>
+                            <input type="number" id="prop-aromaticity" min="0" max="1" step="0.1" placeholder="기본값">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="design-section">
+                    <h3>3. 설계 실행</h3>
+                    <div class="action-buttons">
+                        <input type="text" id="session-name" placeholder="세션 이름 (선택사항)">
+                        <button id="design-btn" onclick="runPeptideDesign()" class="primary-button">펩타이드 설계 시작</button>
+                    </div>
+                    <div id="design-loading" class="loading hidden">설계 중... 이 작업은 몇 분 걸릴 수 있습니다.</div>
+                    <div id="design-error" class="error-message hidden"></div>
+                </div>
+
+                <div class="design-section" id="results-section" style="display: none;">
+                    <h3>4. 설계 결과</h3>
+                    <div class="results-summary">
+                        <div class="summary-card">
+                            <h4>최적 펩타이드</h4>
+                            <div id="best-peptide" class="peptide-display"></div>
+                        </div>
+                        <div class="summary-card">
+                            <h4>결합 점수</h4>
+                            <div id="best-score" class="score-display"></div>
+                        </div>
+                        <div class="summary-card">
+                            <h4>물리화학적 특성</h4>
+                            <div id="best-properties" class="properties-display"></div>
+                        </div>
+                    </div>
+
+                    <div class="results-details">
+                        <h4>최적화된 서열들</h4>
+                        <div id="optimized-sequences" class="sequence-list"></div>
+                    </div>
+
+                    <div class="results-chart">
+                        <h4>최적화 진행</h4>
+                        <canvas id="optimization-chart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Structure Viewer Tab -->
+        <div id="viewer-tab" class="tab-content">
+            <div class="input-section">
+                <div class="input-group">
+                    <label for="pdb-input">PDB ID 입력:</label>
+                    <input type="text" id="pdb-input" placeholder="예: 1ATP, 3HHR, 6LU7" maxlength="4">
+                    <button id="load-btn" onclick="loadPDB()">구조 로드</button>
+                </div>
+                <div id="loading" class="loading hidden">로딩 중...</div>
+                <div id="error-message" class="error-message hidden"></div>
+            </div>
+
+            <div class="main-content">
             <div class="viewer-section">
                 <h2>3D 구조 뷰어</h2>
                 <div id="viewer-container"></div>
@@ -69,9 +179,57 @@
                     </div>
                 </div>
             </div>
+            </div>
+        </div>
+
+        <!-- Targets Management Tab -->
+        <div id="targets-tab" class="tab-content">
+            <div class="targets-panel">
+                <h2>타겟 관리</h2>
+
+                <div class="add-target-section">
+                    <h3>새 타겟 추가</h3>
+                    <div class="form-group">
+                        <label>타겟 ID:</label>
+                        <input type="text" id="new-target-id" placeholder="예: EGFR">
+                    </div>
+                    <div class="form-group">
+                        <label>타겟 이름:</label>
+                        <input type="text" id="new-target-name" placeholder="예: Epidermal Growth Factor Receptor">
+                    </div>
+                    <div class="form-group">
+                        <label>PDB ID (선택사항):</label>
+                        <input type="text" id="new-target-pdb" placeholder="예: 1M17">
+                    </div>
+                    <div class="form-group">
+                        <label>서열 (선택사항):</label>
+                        <textarea id="new-target-sequence" rows="4" placeholder="단백질 서열..."></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label>설명:</label>
+                        <textarea id="new-target-description" rows="3" placeholder="타겟 설명..."></textarea>
+                    </div>
+                    <button onclick="addNewTarget()" class="primary-button">타겟 추가</button>
+                    <div id="target-add-message" class="message hidden"></div>
+                </div>
+
+                <div class="targets-list-section">
+                    <h3>등록된 타겟</h3>
+                    <div id="targets-list" class="targets-grid"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Design History Tab -->
+        <div id="history-tab" class="tab-content">
+            <div class="history-panel">
+                <h2>설계 기록</h2>
+                <div id="sessions-list" class="sessions-grid"></div>
+            </div>
         </div>
     </div>
 
     <script src="{{ url_for('static', filename='js/viewer.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/peptide-designer.js') }}"></script>
 </body>
 </html>
