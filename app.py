@@ -7,6 +7,11 @@ import numpy as np
 import os
 import tempfile
 
+# Import peptide analysis modules
+from peptide_structure_prediction import predict_peptide_structure
+from molecular_dynamics import simulate_peptide_dynamics
+from peptide_optimizer import PeptideStabilityAnalyzer, PeptideOptimizer
+
 app = Flask(__name__)
 CORS(app)
 
@@ -176,6 +181,12 @@ def index():
     return render_template('index.html')
 
 
+@app.route('/peptide')
+def peptide():
+    """Render peptide analysis page"""
+    return render_template('peptide.html')
+
+
 @app.route('/api/load_pdb', methods=['POST'])
 def load_pdb():
     """Load PDB structure and analyze ligand interactions"""
@@ -228,6 +239,181 @@ def load_pdb():
             'pdb_content': pdb_content,
             'pdb_id': pdb_id.upper(),
             'ligands': ligand_analysis
+        })
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/predict_peptide', methods=['POST'])
+def predict_peptide():
+    """Predict 3D structure of peptide from sequence"""
+    try:
+        data = request.json
+        sequence = data.get('sequence', '').strip().upper()
+        use_esm = data.get('use_esm', True)
+
+        if not sequence:
+            return jsonify({'error': 'Peptide sequence is required'}), 400
+
+        # Validate sequence
+        valid_aa = set('ACDEFGHIKLMNPQRSTVWY')
+        if not all(aa in valid_aa for aa in sequence):
+            return jsonify({'error': 'Invalid amino acid sequence'}), 400
+
+        # Predict structure
+        result = predict_peptide_structure(sequence, use_esm=use_esm)
+
+        if not result['success']:
+            return jsonify({'error': 'Structure prediction failed'}), 500
+
+        return jsonify(result)
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/simulate_dynamics', methods=['POST'])
+def simulate_dynamics():
+    """Run molecular dynamics simulation on peptide"""
+    try:
+        data = request.json
+        pdb_content = data.get('pdb_content', '')
+        n_steps = data.get('n_steps', 100)
+        temperature = data.get('temperature', 300.0)
+
+        if not pdb_content:
+            return jsonify({'error': 'PDB content is required'}), 400
+
+        # Run simulation
+        result = simulate_peptide_dynamics(pdb_content, n_steps, temperature)
+
+        return jsonify(result)
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/analyze_sequence', methods=['POST'])
+def analyze_sequence():
+    """Analyze peptide sequence for stability and properties"""
+    try:
+        data = request.json
+        sequence = data.get('sequence', '').strip().upper()
+
+        if not sequence:
+            return jsonify({'error': 'Sequence is required'}), 400
+
+        analyzer = PeptideStabilityAnalyzer()
+        analysis = analyzer.analyze_sequence(sequence)
+
+        return jsonify(analysis)
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/optimize_peptide', methods=['POST'])
+def optimize_peptide():
+    """Optimize peptide sequence for stability"""
+    try:
+        data = request.json
+        sequence = data.get('sequence', '').strip().upper()
+        max_iterations = data.get('max_iterations', 10)
+        target_property = data.get('target_property', 'stability')
+
+        if not sequence:
+            return jsonify({'error': 'Sequence is required'}), 400
+
+        optimizer = PeptideOptimizer()
+        result = optimizer.optimize_sequence(sequence, max_iterations, target_property)
+
+        return jsonify(result)
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/suggest_mutations', methods=['POST'])
+def suggest_mutations():
+    """Suggest beneficial mutations for peptide"""
+    try:
+        data = request.json
+        sequence = data.get('sequence', '').strip().upper()
+        n_suggestions = data.get('n_suggestions', 5)
+
+        if not sequence:
+            return jsonify({'error': 'Sequence is required'}), 400
+
+        optimizer = PeptideOptimizer()
+        suggestions = optimizer.suggest_mutations(sequence, n_suggestions)
+
+        return jsonify({'suggestions': suggestions})
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/design_peptide', methods=['POST'])
+def design_peptide():
+    """Design therapeutic peptide from scratch"""
+    try:
+        data = request.json
+        length = data.get('length', 10)
+        target = data.get('target', 'antimicrobial')
+
+        optimizer = PeptideOptimizer()
+        result = optimizer.design_therapeutic_peptide(length, target)
+
+        return jsonify(result)
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/full_analysis', methods=['POST'])
+def full_analysis():
+    """Complete peptide analysis: prediction + simulation + optimization"""
+    try:
+        data = request.json
+        sequence = data.get('sequence', '').strip().upper()
+        use_esm = data.get('use_esm', False)  # Default to False for faster testing
+        n_md_steps = data.get('n_md_steps', 50)
+
+        if not sequence:
+            return jsonify({'error': 'Sequence is required'}), 400
+
+        # Step 1: Predict structure
+        print(f"Predicting structure for {sequence}...")
+        structure_result = predict_peptide_structure(sequence, use_esm=use_esm)
+
+        if not structure_result['success']:
+            return jsonify({'error': 'Structure prediction failed'}), 500
+
+        # Step 2: Analyze sequence
+        print("Analyzing sequence...")
+        analyzer = PeptideStabilityAnalyzer()
+        sequence_analysis = analyzer.analyze_sequence(sequence)
+
+        # Step 3: Run MD simulation
+        print("Running MD simulation...")
+        md_result = simulate_peptide_dynamics(
+            structure_result['pdb_content'],
+            n_steps=n_md_steps
+        )
+
+        # Step 4: Get optimization suggestions
+        print("Generating optimization suggestions...")
+        optimizer = PeptideOptimizer()
+        mutations = optimizer.suggest_mutations(sequence, n_suggestions=3)
+
+        return jsonify({
+            'sequence': sequence,
+            'structure_prediction': structure_result,
+            'sequence_analysis': sequence_analysis,
+            'molecular_dynamics': md_result,
+            'mutation_suggestions': mutations,
+            'success': True
         })
 
     except Exception as e:

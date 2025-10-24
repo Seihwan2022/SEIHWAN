@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>펩타이드 3D 구조 예측 및 안정성 최적화 AI</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/peptide.css') }}">
+    <script src="https://3Dmol.csb.pitt.edu/build/3Dmol-min.js"></script>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>펩타이드 3D 구조 예측 및 안정성 최적화 AI</h1>
+            <p>AlphaFold 변형 모델과 분자동역학을 결합한 치료용 펩타이드 설계</p>
+            <nav>
+                <a href="/">PDB 뷰어</a>
+                <a href="/peptide" class="active">펩타이드 설계</a>
+            </nav>
+        </header>
+
+        <div class="tabs">
+            <button class="tab-btn active" onclick="switchTab('analysis')">구조 예측 & 분석</button>
+            <button class="tab-btn" onclick="switchTab('optimization')">서열 최적화</button>
+            <button class="tab-btn" onclick="switchTab('design')">신규 펩타이드 설계</button>
+        </div>
+
+        <!-- Tab 1: Structure Prediction & Analysis -->
+        <div id="analysis-tab" class="tab-content active">
+            <div class="input-section">
+                <h2>펩타이드 서열 입력</h2>
+                <div class="input-group">
+                    <label for="sequence-input">아미노산 서열 (단일 문자 코드):</label>
+                    <input type="text" id="sequence-input" placeholder="예: GIGKFLHSAKKF"
+                           style="text-transform: uppercase;">
+                    <div class="checkbox-group">
+                        <label>
+                            <input type="checkbox" id="use-esm" />
+                            ESMFold 사용 (온라인, 더 정확하지만 느림)
+                        </label>
+                    </div>
+                    <button id="analyze-btn" onclick="analyzePeptide()">완전 분석 실행</button>
+                </div>
+                <div class="example-sequences">
+                    <p><strong>예제 서열:</strong></p>
+                    <button onclick="fillSequence('GIGKFLHSAKKF')">항균 펩타이드</button>
+                    <button onclick="fillSequence('GRKKRRQRRR')">세포 투과 펩타이드</button>
+                    <button onclick="fillSequence('AVILMVWGFA')">소수성 펩타이드</button>
+                </div>
+                <div id="loading" class="loading hidden">분석 중...</div>
+                <div id="error-message" class="error-message hidden"></div>
+            </div>
+
+            <div class="results-grid">
+                <!-- Structure Viewer -->
+                <div class="result-card">
+                    <h3>3D 구조</h3>
+                    <div id="structure-viewer" class="viewer"></div>
+                    <div class="viewer-info">
+                        <span id="prediction-method">예측 방법: -</span>
+                    </div>
+                    <div class="viewer-controls">
+                        <button onclick="resetStructureView()">뷰 리셋</button>
+                        <button onclick="toggleStructureSurface()">표면 토글</button>
+                    </div>
+                </div>
+
+                <!-- Sequence Properties -->
+                <div class="result-card">
+                    <h3>서열 특성</h3>
+                    <div id="sequence-properties" class="properties-content">
+                        <p class="placeholder">서열을 입력하고 분석을 시작하세요</p>
+                    </div>
+                </div>
+
+                <!-- Energy Analysis -->
+                <div class="result-card">
+                    <h3>에너지 분석</h3>
+                    <canvas id="energy-chart"></canvas>
+                    <div id="energy-stats" class="stats-content"></div>
+                </div>
+
+                <!-- Stability Metrics -->
+                <div class="result-card">
+                    <h3>안정성 지표</h3>
+                    <canvas id="stability-chart"></canvas>
+                    <div id="stability-stats" class="stats-content"></div>
+                </div>
+
+                <!-- RMSF Plot -->
+                <div class="result-card">
+                    <h3>잔기별 유연성 (RMSF)</h3>
+                    <canvas id="rmsf-chart"></canvas>
+                </div>
+
+                <!-- Mutation Suggestions -->
+                <div class="result-card">
+                    <h3>최적화 제안</h3>
+                    <div id="mutation-suggestions" class="suggestions-content">
+                        <p class="placeholder">분석 완료 후 최적화 제안이 표시됩니다</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab 2: Sequence Optimization -->
+        <div id="optimization-tab" class="tab-content">
+            <div class="input-section">
+                <h2>서열 최적화</h2>
+                <div class="input-group">
+                    <label for="opt-sequence-input">최적화할 서열:</label>
+                    <input type="text" id="opt-sequence-input" placeholder="예: GIGKFLHSAKKF"
+                           style="text-transform: uppercase;">
+                    <label for="target-property">최적화 목표:</label>
+                    <select id="target-property">
+                        <option value="stability">안정성</option>
+                        <option value="therapeutic">치료 효과</option>
+                        <option value="helix">헬릭스 형성</option>
+                    </select>
+                    <label for="max-iterations">최대 반복 횟수:</label>
+                    <input type="number" id="max-iterations" value="10" min="1" max="50">
+                    <button onclick="optimizeSequence()">최적화 시작</button>
+                </div>
+                <div id="opt-loading" class="loading hidden">최적화 중...</div>
+                <div id="opt-error" class="error-message hidden"></div>
+            </div>
+
+            <div class="optimization-results">
+                <div class="result-card">
+                    <h3>최적화 결과</h3>
+                    <div id="optimization-result" class="optimization-content">
+                        <p class="placeholder">최적화를 시작하세요</p>
+                    </div>
+                </div>
+
+                <div class="result-card">
+                    <h3>최적화 과정</h3>
+                    <canvas id="optimization-chart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab 3: De Novo Design -->
+        <div id="design-tab" class="tab-content">
+            <div class="input-section">
+                <h2>신규 펩타이드 설계</h2>
+                <div class="input-group">
+                    <label for="peptide-length">펩타이드 길이:</label>
+                    <input type="number" id="peptide-length" value="10" min="5" max="50">
+                    <label for="peptide-target">설계 목표:</label>
+                    <select id="peptide-target">
+                        <option value="antimicrobial">항균 펩타이드</option>
+                        <option value="cell_penetrating">세포 투과 펩타이드</option>
+                        <option value="stable">안정적 펩타이드</option>
+                    </select>
+                    <button onclick="designPeptide()">펩타이드 설계</button>
+                </div>
+                <div id="design-loading" class="loading hidden">설계 중...</div>
+                <div id="design-error" class="error-message hidden"></div>
+            </div>
+
+            <div class="design-results">
+                <div class="result-card">
+                    <h3>설계된 펩타이드</h3>
+                    <div id="designed-sequence" class="design-content">
+                        <p class="placeholder">펩타이드 설계를 시작하세요</p>
+                    </div>
+                </div>
+
+                <div class="result-card">
+                    <h3>설계 평가</h3>
+                    <div id="design-analysis" class="design-content"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/peptide.js') }}"></script>
+</body>
+</html>
