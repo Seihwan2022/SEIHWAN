@@ -30,3 +30,9 @@ instance/
 htmlcov/
 *.log
 pdb_files/
+
+# Natural Products Data
+data/
+models/
+*.pkl
+*.csv
