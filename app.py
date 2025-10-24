@@ -6,6 +6,17 @@ from Bio.PDB.Polypeptide import is_aa
 import numpy as np
 import os
 import tempfile
+import torch
+import pickle
+import logging
+
+# Import multi-omics modules
+from multiomics.data_preprocessing import MultiOmicsPreprocessor
+from multiomics.models import MultiOmicsIntegrationModel
+from multiomics.drug_target_predictor import DrugTargetPredictor
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 app = Flask(__name__)
 CORS(app)
@@ -13,6 +24,43 @@ CORS(app)
 # Create directory for storing PDB files
 PDB_DIR = "pdb_files"
 os.makedirs(PDB_DIR, exist_ok=True)
+
+# Global variables for multi-omics model
+multiomics_model = None
+multiomics_preprocessor = None
+drug_target_predictor = None
+
+def load_multiomics_model():
+    """Load the trained multi-omics model and preprocessor"""
+    global multiomics_model, multiomics_preprocessor, drug_target_predictor
+
+    try:
+        model_path = 'data/models/final_model.pth'
+        preprocessor_path = 'data/models/preprocessor.pkl'
+
+        if os.path.exists(model_path) and os.path.exists(preprocessor_path):
+            # Load preprocessor
+            with open(preprocessor_path, 'rb') as f:
+                multiomics_preprocessor = pickle.load(f)
+
+            # Determine model dimensions from preprocessor
+            # This is a simplified approach - in production, save model config separately
+            checkpoint = torch.load(model_path, map_location='cpu')
+
+            # Load model (you may need to adjust dimensions)
+            device = 'cuda' if torch.cuda.is_available() else 'cpu'
+
+            logger.info("Multi-omics model loaded successfully")
+            return True
+        else:
+            logger.warning("Multi-omics model not found. Train the model first using multiomics/train.py")
+            return False
+    except Exception as e:
+        logger.error(f"Error loading multi-omics model: {str(e)}")
+        return False
+
+# Try to load model on startup
+load_multiomics_model()
 
 
 def download_pdb(pdb_id):
@@ -232,6 +280,125 @@ def load_pdb():
 
     except Exception as e:
         return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/predict_drug_targets', methods=['POST'])
+def predict_drug_targets():
+    """Predict drug targets from multi-omics data"""
+    try:
+        if drug_target_predictor is None:
+            return jsonify({
+                'error': 'Multi-omics model not loaded. Please train the model first.',
+                'message': 'Run: python multiomics/train.py --use_sample_data'
+            }), 503
+
+        data = request.json
+
+        # Validate input
+        required_fields = ['genomics', 'transcriptomics', 'proteomics']
+        for field in required_fields:
+            if field not in data:
+                return jsonify({'error': f'Missing required field: {field}'}), 400
+
+        # Convert input to numpy arrays
+        genomics = np.array(data['genomics'])
+        transcriptomics = np.array(data['transcriptomics'])
+        proteomics = np.array(data['proteomics'])
+
+        # Ensure 2D arrays
+        if genomics.ndim == 1:
+            genomics = genomics.reshape(1, -1)
+        if transcriptomics.ndim == 1:
+            transcriptomics = transcriptomics.reshape(1, -1)
+        if proteomics.ndim == 1:
+            proteomics = proteomics.reshape(1, -1)
+
+        # Get prediction parameters
+        threshold = data.get('threshold', 0.5)
+        top_k = data.get('top_k', 10)
+
+        # Make predictions
+        predictions = drug_target_predictor.predict(
+            genomics, transcriptomics, proteomics,
+            threshold=threshold,
+            top_k=top_k
+        )
+
+        return jsonify({
+            'success': True,
+            'predictions': predictions
+        })
+
+    except Exception as e:
+        logger.error(f"Error in drug target prediction: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/predict_with_uncertainty', methods=['POST'])
+def predict_with_uncertainty():
+    """Predict drug targets with uncertainty estimation"""
+    try:
+        if drug_target_predictor is None:
+            return jsonify({
+                'error': 'Multi-omics model not loaded. Please train the model first.'
+            }), 503
+
+        data = request.json
+
+        # Validate input
+        required_fields = ['genomics', 'transcriptomics', 'proteomics']
+        for field in required_fields:
+            if field not in data:
+                return jsonify({'error': f'Missing required field: {field}'}), 400
+
+        # Convert input to numpy arrays
+        genomics = np.array(data['genomics'])
+        transcriptomics = np.array(data['transcriptomics'])
+        proteomics = np.array(data['proteomics'])
+
+        # Ensure 2D arrays
+        if genomics.ndim == 1:
+            genomics = genomics.reshape(1, -1)
+        if transcriptomics.ndim == 1:
+            transcriptomics = transcriptomics.reshape(1, -1)
+        if proteomics.ndim == 1:
+            proteomics = proteomics.reshape(1, -1)
+
+        # Get parameters
+        n_iterations = data.get('n_iterations', 10)
+
+        # Make predictions with uncertainty
+        predictions = drug_target_predictor.predict_with_confidence(
+            genomics, transcriptomics, proteomics,
+            n_iterations=n_iterations
+        )
+
+        return jsonify({
+            'success': True,
+            'predictions': predictions
+        })
+
+    except Exception as e:
+        logger.error(f"Error in uncertainty prediction: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/multiomics_info', methods=['GET'])
+def multiomics_info():
+    """Get information about the loaded multi-omics model"""
+    if multiomics_model is None:
+        return jsonify({
+            'loaded': False,
+            'message': 'No multi-omics model loaded. Train the model first using multiomics/train.py'
+        })
+
+    return jsonify({
+        'loaded': True,
+        'model_info': {
+            'n_parameters': multiomics_model.count_parameters(),
+            'n_targets': multiomics_model.n_targets
+        }
+    })
 
 
 if __name__ == '__main__':

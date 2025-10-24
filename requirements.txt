@@ -1,6 +1,24 @@
+# Web Framework
 Flask==3.0.0
+flask-cors==4.0.0
 requests==2.31.0
-biopython==1.83
+
+# Scientific Computing
 numpy==1.26.3
 scipy==1.11.4
-flask-cors==4.0.0
+pandas==2.1.4
+
+# Bioinformatics
+biopython==1.83
+
+# Machine Learning - Deep Learning
+torch==2.1.2
+torchvision==0.16.2
+scikit-learn==1.3.2
+
+# Visualization
+matplotlib==3.8.2
+seaborn==0.13.0
+
+# Data Processing
+joblib==1.3.2

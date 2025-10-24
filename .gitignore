@@ -1,3 +1,4 @@
+# Python
 __pycache__/
 *.py[cod]
 *$py.class
@@ -29,4 +30,23 @@ instance/
 .coverage
 htmlcov/
 *.log
+
+# Project specific
 pdb_files/
+data/models/*.pth
+data/models/*.pkl
+data/examples/*.csv
+*.png
+*.jpg
+*.jpeg
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
