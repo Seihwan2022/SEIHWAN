@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Biomedical No-Code Platform</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.18.0.min.js"></script>
+</head>
+<body>
+    <div id="app">
+        <!-- Header -->
+        <header class="header">
+            <div class="header-content">
+                <div class="logo">
+                    <i class="fas fa-dna"></i>
+                    <h1>Biomedical No-Code Platform</h1>
+                </div>
+                <div class="header-stats">
+                    <div class="stat">
+                        <i class="fas fa-book"></i>
+                        <span>26.5M Papers</span>
+                    </div>
+                    <div class="stat">
+                        <i class="fas fa-database"></i>
+                        <span>19 Databases</span>
+                    </div>
+                    <div class="stat">
+                        <i class="fas fa-microscope"></i>
+                        <span>60 Patients</span>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Layout -->
+        <div class="main-layout">
+            <!-- Sidebar -->
+            <aside class="sidebar">
+                <nav class="nav-menu">
+                    <a href="#" class="nav-item active" data-view="query">
+                        <i class="fas fa-search"></i>
+                        <span>Natural Language Query</span>
+                    </a>
+                    <a href="#" class="nav-item" data-view="literature">
+                        <i class="fas fa-book-open"></i>
+                        <span>Literature Search</span>
+                    </a>
+                    <a href="#" class="nav-item" data-view="databases">
+                        <i class="fas fa-database"></i>
+                        <span>Database Explorer</span>
+                    </a>
+                    <a href="#" class="nav-item" data-view="spatial">
+                        <i class="fas fa-microscope"></i>
+                        <span>Spatial Omics</span>
+                    </a>
+                    <a href="#" class="nav-item" data-view="pdb">
+                        <i class="fas fa-cube"></i>
+                        <span>Protein Structures</span>
+                    </a>
+                    <a href="#" class="nav-item" data-view="visualization">
+                        <i class="fas fa-chart-line"></i>
+                        <span>Visualizations</span>
+                    </a>
+                    <a href="#" class="nav-item" data-view="hypothesis">
+                        <i class="fas fa-flask"></i>
+                        <span>Hypothesis Testing</span>
+                    </a>
+                </nav>
+            </aside>
+
+            <!-- Main Content -->
+            <main class="main-content">
+                <!-- Natural Language Query View -->
+                <section id="query-view" class="view active">
+                    <div class="view-header">
+                        <h2>Ask Anything in Natural Language</h2>
+                        <p>Powered by AI - No coding required</p>
+                    </div>
+
+                    <div class="query-container">
+                        <div class="query-input-section">
+                            <textarea
+                                id="nlp-query"
+                                class="query-input"
+                                placeholder="Example: Show me spatial expression of CD8A and PD1 in lung cancer patients with high immune infiltration..."
+                                rows="4"></textarea>
+                            <button id="submit-query" class="btn btn-primary">
+                                <i class="fas fa-paper-plane"></i> Submit Query
+                            </button>
+                        </div>
+
+                        <div class="query-examples">
+                            <h3>Example Queries:</h3>
+                            <div class="example-chips">
+                                <span class="chip" data-query="Find papers about TP53 mutations in breast cancer">
+                                    <i class="fas fa-book"></i> TP53 in breast cancer
+                                </span>
+                                <span class="chip" data-query="Show me protein structure of EGFR">
+                                    <i class="fas fa-cube"></i> EGFR structure
+                                </span>
+                                <span class="chip" data-query="Query UniProt for BRCA1 protein information">
+                                    <i class="fas fa-database"></i> BRCA1 in UniProt
+                                </span>
+                                <span class="chip" data-query="Show spatial expression of CD8A in patient P001">
+                                    <i class="fas fa-microscope"></i> CD8A spatial expression
+                                </span>
+                            </div>
+                        </div>
+
+                        <div id="query-results" class="results-container" style="display: none;">
+                            <h3>Results</h3>
+                            <div id="query-results-content"></div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Literature Search View -->
+                <section id="literature-view" class="view">
+                    <div class="view-header">
+                        <h2>Search 26.5 Million Papers</h2>
+                        <p>PubMed + Semantic Scholar</p>
+                    </div>
+
+                    <div class="search-container">
+                        <div class="search-bar">
+                            <input
+                                type="text"
+                                id="literature-search"
+                                placeholder="Search for papers..."
+                                class="search-input">
+                            <button id="search-literature" class="btn btn-primary">
+                                <i class="fas fa-search"></i> Search
+                            </button>
+                        </div>
+
+                        <div id="literature-results" class="papers-list"></div>
+                    </div>
+                </section>
+
+                <!-- Database Explorer View -->
+                <section id="databases-view" class="view">
+                    <div class="view-header">
+                        <h2>19 Biomedical Databases</h2>
+                        <p>Unified access to major biomedical resources</p>
+                    </div>
+
+                    <div class="database-grid">
+                        <div class="db-card" data-db="uniprot">
+                            <i class="fas fa-protein"></i>
+                            <h3>UniProt</h3>
+                            <p>Protein sequences & functional information</p>
+                        </div>
+                        <div class="db-card" data-db="pdb">
+                            <i class="fas fa-cube"></i>
+                            <h3>PDB</h3>
+                            <p>3D protein structures</p>
+                        </div>
+                        <div class="db-card" data-db="tcga">
+                            <i class="fas fa-dna"></i>
+                            <h3>TCGA</h3>
+                            <p>Cancer genomics data</p>
+                        </div>
+                        <div class="db-card" data-db="geo">
+                            <i class="fas fa-chart-bar"></i>
+                            <h3>GEO</h3>
+                            <p>Gene expression datasets</p>
+                        </div>
+                        <div class="db-card" data-db="chembl">
+                            <i class="fas fa-flask"></i>
+                            <h3>ChEMBL</h3>
+                            <p>Bioactive molecules</p>
+                        </div>
+                        <div class="db-card" data-db="ensembl">
+                            <i class="fas fa-dna"></i>
+                            <h3>Ensembl</h3>
+                            <p>Genome annotations</p>
+                        </div>
+                        <div class="db-card" data-db="reactome">
+                            <i class="fas fa-project-diagram"></i>
+                            <h3>Reactome</h3>
+                            <p>Biological pathways</p>
+                        </div>
+                        <div class="db-card" data-db="kegg">
+                            <i class="fas fa-network-wired"></i>
+                            <h3>KEGG</h3>
+                            <p>Pathways & genomes</p>
+                        </div>
+                    </div>
+
+                    <div id="db-query-section" class="db-query-section" style="display: none;">
+                        <h3 id="db-query-title">Query Database</h3>
+                        <div class="search-bar">
+                            <input
+                                type="text"
+                                id="db-entity"
+                                placeholder="Enter gene, protein, or compound..."
+                                class="search-input">
+                            <button id="query-db" class="btn btn-primary">
+                                <i class="fas fa-search"></i> Query
+                            </button>
+                        </div>
+                        <div id="db-results"></div>
+                    </div>
+                </section>
+
+                <!-- Spatial Omics View -->
+                <section id="spatial-view" class="view">
+                    <div class="view-header">
+                        <h2>MOSAIC Window Dataset</h2>
+                        <p>60 patients • 5 cancer types • Spatial multi-omics</p>
+                    </div>
+
+                    <div class="spatial-controls">
+                        <div class="control-group">
+                            <label>Cancer Type:</label>
+                            <select id="cancer-type-filter">
+                                <option value="">All</option>
+                                <option value="breast_cancer">Breast Cancer</option>
+                                <option value="lung_cancer">Lung Cancer</option>
+                                <option value="colorectal_cancer">Colorectal Cancer</option>
+                                <option value="prostate_cancer">Prostate Cancer</option>
+                                <option value="melanoma">Melanoma</option>
+                            </select>
+                        </div>
+                        <button id="load-patients" class="btn btn-primary">
+                            <i class="fas fa-users"></i> Load Patients
+                        </button>
+                    </div>
+
+                    <div id="patients-list" class="patients-grid"></div>
+
+                    <div id="patient-detail" class="patient-detail" style="display: none;">
+                        <h3 id="patient-detail-title">Patient Details</h3>
+                        <div id="patient-detail-content"></div>
+                    </div>
+                </section>
+
+                <!-- PDB Viewer (Legacy) -->
+                <section id="pdb-view" class="view">
+                    <iframe src="/pdb-viewer.html" style="width: 100%; height: 800px; border: none;"></iframe>
+                </section>
+
+                <!-- Visualization View -->
+                <section id="visualization-view" class="view">
+                    <div class="view-header">
+                        <h2>Advanced Visualizations</h2>
+                        <p>Interactive charts and spatial maps</p>
+                    </div>
+                    <div id="viz-container" class="viz-container">
+                        <p class="placeholder-text">Select data to visualize</p>
+                    </div>
+                </section>
+
+                <!-- Hypothesis Testing View -->
+                <section id="hypothesis-view" class="view">
+                    <div class="view-header">
+                        <h2>Hypothesis Testing</h2>
+                        <p>Statistical analysis made simple</p>
+                    </div>
+                    <div class="hypothesis-container">
+                        <p class="placeholder-text">Coming soon: Statistical tests, correlation analysis, ML pipelines</p>
+                    </div>
+                </section>
+            </main>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+</body>
+</html>
