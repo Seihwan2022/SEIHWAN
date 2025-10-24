@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>키나아제 선택성 예측 및 최적화 AI</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #333;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+            overflow: hidden;
+        }
+
+        header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .nav-tabs {
+            display: flex;
+            background: #f8f9fa;
+            border-bottom: 2px solid #dee2e6;
+        }
+
+        .nav-tab {
+            flex: 1;
+            padding: 15px 20px;
+            text-align: center;
+            cursor: pointer;
+            background: #f8f9fa;
+            border: none;
+            font-size: 1em;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+
+        .nav-tab:hover {
+            background: #e9ecef;
+        }
+
+        .nav-tab.active {
+            background: white;
+            color: #667eea;
+            border-bottom: 3px solid #667eea;
+        }
+
+        .tab-content {
+            display: none;
+            padding: 30px;
+            animation: fadeIn 0.5s;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .input-section {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+
+        .input-group {
+            margin-bottom: 15px;
+        }
+
+        .input-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+            color: #495057;
+        }
+
+        .input-group input,
+        .input-group select,
+        .input-group textarea {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #dee2e6;
+            border-radius: 5px;
+            font-size: 1em;
+            transition: border-color 0.3s;
+        }
+
+        .input-group input:focus,
+        .input-group select:focus,
+        .input-group textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .input-group textarea {
+            min-height: 80px;
+            resize: vertical;
+        }
+
+        .btn {
+            padding: 12px 30px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-size: 1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+            color: #667eea;
+            font-weight: 600;
+        }
+
+        .loading.show {
+            display: block;
+        }
+
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .error-message {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 20px 0;
+            display: none;
+        }
+
+        .error-message.show {
+            display: block;
+        }
+
+        .results-section {
+            margin-top: 20px;
+        }
+
+        .result-card {
+            background: #f8f9fa;
+            border-left: 4px solid #667eea;
+            padding: 20px;
+            margin-bottom: 15px;
+            border-radius: 5px;
+        }
+
+        .result-card h3 {
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+
+        .kinase-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .kinase-item {
+            background: white;
+            padding: 10px;
+            border-radius: 5px;
+            border: 1px solid #dee2e6;
+        }
+
+        .kinase-item strong {
+            color: #667eea;
+        }
+
+        .selectivity-bar {
+            height: 20px;
+            background: #e9ecef;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-top: 5px;
+        }
+
+        .selectivity-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #28a745, #ffc107, #dc3545);
+            transition: width 0.5s;
+        }
+
+        .suggestions-list {
+            list-style: none;
+        }
+
+        .suggestion-item {
+            background: white;
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 5px;
+            border-left: 3px solid #ffc107;
+        }
+
+        .suggestion-item.high {
+            border-left-color: #dc3545;
+        }
+
+        .suggestion-item.medium {
+            border-left-color: #ffc107;
+        }
+
+        .molecule-display {
+            background: white;
+            padding: 15px;
+            border-radius: 5px;
+            border: 2px solid #dee2e6;
+            margin: 10px 0;
+            font-family: monospace;
+            word-break: break-all;
+        }
+
+        .comparison-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+
+        .comparison-table th,
+        .comparison-table td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #dee2e6;
+        }
+
+        .comparison-table th {
+            background: #667eea;
+            color: white;
+            font-weight: 600;
+        }
+
+        .comparison-table tr:hover {
+            background: #f8f9fa;
+        }
+
+        .info-box {
+            background: #d1ecf1;
+            border-left: 4px solid #0c5460;
+            padding: 15px;
+            margin: 15px 0;
+            border-radius: 5px;
+        }
+
+        .off-target-selector {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .off-target-tag {
+            background: #e9ecef;
+            padding: 5px 10px;
+            border-radius: 15px;
+            font-size: 0.9em;
+            cursor: pointer;
+            border: 2px solid transparent;
+            transition: all 0.3s;
+        }
+
+        .off-target-tag:hover {
+            background: #dee2e6;
+        }
+
+        .off-target-tag.selected {
+            background: #667eea;
+            color: white;
+            border-color: #667eea;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>키나아제 선택성 예측 및 최적화 AI</h1>
+            <p>특정 키나아제 선택성을 높이고 오프타겟을 최소화하는 분자 설계 시스템</p>
+        </header>
+
+        <div class="nav-tabs">
+            <button class="nav-tab active" onclick="switchTab('predict')">선택성 예측</button>
+            <button class="nav-tab" onclick="switchTab('optimize')">분자 최적화</button>
+            <button class="nav-tab" onclick="switchTab('design')">신약 설계</button>
+            <button class="nav-tab" onclick="switchTab('pdb')">PDB 구조 분석</button>
+        </div>
+
+        <!-- 선택성 예측 탭 -->
+        <div id="predict-tab" class="tab-content active">
+            <h2>키나아제 선택성 예측</h2>
+            <p>분자의 SMILES 구조를 입력하여 여러 키나아제에 대한 선택성 프로파일을 예측합니다.</p>
+
+            <div class="input-section">
+                <div class="input-group">
+                    <label for="predict-smiles">SMILES 구조:</label>
+                    <textarea id="predict-smiles" placeholder="예: CCN(CC)CCNC(=O)c1ccc(Nc2nccc(n2)c3cccnc3)cc1"></textarea>
+                </div>
+
+                <div class="input-group">
+                    <label for="predict-target">타겟 키나아제:</label>
+                    <select id="predict-target">
+                        <option value="">선택하세요...</option>
+                    </select>
+                </div>
+
+                <button class="btn" onclick="predictSelectivity()">선택성 예측</button>
+            </div>
+
+            <div class="loading" id="predict-loading">
+                <div class="spinner"></div>
+                <p>예측 중...</p>
+            </div>
+
+            <div class="error-message" id="predict-error"></div>
+
+            <div class="results-section" id="predict-results"></div>
+        </div>
+
+        <!-- 분자 최적화 탭 -->
+        <div id="optimize-tab" class="tab-content">
+            <h2>분자 선택성 최적화</h2>
+            <p>기존 분자 구조를 최적화하여 타겟 키나아제에 대한 선택성을 향상시킵니다.</p>
+
+            <div class="input-section">
+                <div class="input-group">
+                    <label for="optimize-smiles">초기 SMILES 구조:</label>
+                    <textarea id="optimize-smiles" placeholder="최적화할 분자의 SMILES 구조를 입력하세요"></textarea>
+                </div>
+
+                <div class="input-group">
+                    <label for="optimize-target">타겟 키나아제:</label>
+                    <select id="optimize-target">
+                        <option value="">선택하세요...</option>
+                    </select>
+                </div>
+
+                <div class="input-group">
+                    <label>오프타겟 키나아제 선택 (선택사항):</label>
+                    <div class="off-target-selector" id="optimize-off-targets"></div>
+                </div>
+
+                <div class="input-group">
+                    <label for="optimize-iterations">최적화 반복 횟수:</label>
+                    <input type="number" id="optimize-iterations" value="3" min="1" max="5">
+                </div>
+
+                <button class="btn" onclick="optimizeMolecule()">최적화 시작</button>
+            </div>
+
+            <div class="loading" id="optimize-loading">
+                <div class="spinner"></div>
+                <p>최적화 중... 시간이 걸릴 수 있습니다.</p>
+            </div>
+
+            <div class="error-message" id="optimize-error"></div>
+
+            <div class="results-section" id="optimize-results"></div>
+        </div>
+
+        <!-- 신약 설계 탭 -->
+        <div id="design-tab" class="tab-content">
+            <h2>신약 분자 설계 (De Novo Design)</h2>
+            <p>유전 알고리즘을 사용하여 원하는 선택성 프로파일을 가진 신규 분자를 설계합니다.</p>
+
+            <div class="input-section">
+                <div class="input-group">
+                    <label for="design-target">타겟 키나아제:</label>
+                    <select id="design-target">
+                        <option value="">선택하세요...</option>
+                    </select>
+                </div>
+
+                <div class="input-group">
+                    <label>오프타겟 키나아제 선택 (선택사항):</label>
+                    <div class="off-target-selector" id="design-off-targets"></div>
+                </div>
+
+                <div class="input-group">
+                    <label for="design-generations">진화 세대 수:</label>
+                    <input type="number" id="design-generations" value="5" min="3" max="10">
+                </div>
+
+                <div class="info-box">
+                    <strong>참고:</strong> 유전 알고리즘은 시간이 오래 걸릴 수 있습니다 (5-10분).
+                    진화 세대 수가 많을수록 더 나은 결과를 얻을 수 있지만 처리 시간이 증가합니다.
+                </div>
+
+                <button class="btn" onclick="designMolecule()">신약 설계 시작</button>
+            </div>
+
+            <div class="loading" id="design-loading">
+                <div class="spinner"></div>
+                <p>신약 설계 중... 시간이 오래 걸릴 수 있습니다.</p>
+            </div>
+
+            <div class="error-message" id="design-error"></div>
+
+            <div class="results-section" id="design-results"></div>
+        </div>
+
+        <!-- PDB 구조 분석 탭 -->
+        <div id="pdb-tab" class="tab-content">
+            <h2>PDB 구조 및 리간드 상호작용 분석</h2>
+            <p>기존 PDB 구조 분석 기능으로 이동합니다.</p>
+
+            <div class="info-box">
+                <p>PDB 구조 및 리간드 상호작용 분석은 별도 페이지에서 제공됩니다.</p>
+                <button class="btn" onclick="window.location.href='/'">PDB 분석 페이지로 이동</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let kinaseList = [];
+        let selectedOffTargetsOptimize = [];
+        let selectedOffTargetsDesign = [];
+
+        // 페이지 로드 시 키나아제 목록 가져오기
+        document.addEventListener('DOMContentLoaded', async () => {
+            await loadKinaseList();
+        });
+
+        async function loadKinaseList() {
+            try {
+                const response = await fetch('/api/kinase/list');
+                const data = await response.json();
+
+                kinaseList = Object.keys(data.kinases).sort();
+                const kinaseInfo = data.kinases;
+
+                // 드롭다운 채우기
+                const selects = ['predict-target', 'optimize-target', 'design-target'];
+                selects.forEach(selectId => {
+                    const select = document.getElementById(selectId);
+                    kinaseList.forEach(kinase => {
+                        const option = document.createElement('option');
+                        option.value = kinase;
+                        option.textContent = `${kinase} - ${kinaseInfo[kinase].name}`;
+                        select.appendChild(option);
+                    });
+                });
+
+                // 오프타겟 선택기 채우기
+                populateOffTargets('optimize-off-targets', selectedOffTargetsOptimize);
+                populateOffTargets('design-off-targets', selectedOffTargetsDesign);
+
+            } catch (error) {
+                console.error('키나아제 목록 로드 실패:', error);
+            }
+        }
+
+        function populateOffTargets(containerId, selectedArray) {
+            const container = document.getElementById(containerId);
+            container.innerHTML = '';
+
+            kinaseList.forEach(kinase => {
+                const tag = document.createElement('div');
+                tag.className = 'off-target-tag';
+                tag.textContent = kinase;
+                tag.onclick = () => toggleOffTarget(kinase, tag, selectedArray);
+                container.appendChild(tag);
+            });
+        }
+
+        function toggleOffTarget(kinase, element, selectedArray) {
+            const index = selectedArray.indexOf(kinase);
+            if (index === -1) {
+                selectedArray.push(kinase);
+                element.classList.add('selected');
+            } else {
+                selectedArray.splice(index, 1);
+                element.classList.remove('selected');
+            }
+        }
+
+        function switchTab(tabName) {
+            // 모든 탭 비활성화
+            document.querySelectorAll('.nav-tab').forEach(tab => tab.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+
+            // 선택한 탭 활성화
+            document.querySelector(`button[onclick="switchTab('${tabName}')"]`).classList.add('active');
+            document.getElementById(`${tabName}-tab`).classList.add('active');
+        }
+
+        async function predictSelectivity() {
+            const smiles = document.getElementById('predict-smiles').value.trim();
+            const targetKinase = document.getElementById('predict-target').value;
+
+            if (!smiles || !targetKinase) {
+                showError('predict-error', 'SMILES와 타겟 키나아제를 입력하세요.');
+                return;
+            }
+
+            hideError('predict-error');
+            showLoading('predict-loading');
+            document.getElementById('predict-results').innerHTML = '';
+
+            try {
+                const response = await fetch('/api/kinase/predict', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ smiles, target_kinase: targetKinase })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    displayPredictionResults(data);
+                } else {
+                    showError('predict-error', data.error || '예측 실패');
+                }
+            } catch (error) {
+                showError('predict-error', '서버 오류: ' + error.message);
+            } finally {
+                hideLoading('predict-loading');
+            }
+        }
+
+        function displayPredictionResults(data) {
+            const container = document.getElementById('predict-results');
+
+            let html = `
+                <div class="result-card">
+                    <h3>분자 정보</h3>
+                    <div class="molecule-display">${data.smiles}</div>
+                </div>
+
+                <div class="result-card">
+                    <h3>타겟 키나아제: ${data.target_kinase}</h3>
+                    <p><strong>예측 활성도 (pIC50):</strong> ${data.target_activity.toFixed(2)}</p>
+                    <p><strong>선택성 점수:</strong> ${data.selectivity_score.toFixed(2)}</p>
+                </div>
+
+                <div class="result-card">
+                    <h3>선택성 비율 (Top 10)</h3>
+                    <div class="kinase-grid">
+            `;
+
+            for (const [kinase, ratio] of Object.entries(data.selectivity_ratios)) {
+                const percentage = Math.min(100, Math.max(0, (ratio + 5) * 10));
+                html += `
+                    <div class="kinase-item">
+                        <strong>${kinase}</strong>
+                        <div class="selectivity-bar">
+                            <div class="selectivity-fill" style="width: ${percentage}%"></div>
+                        </div>
+                        <small>${ratio.toFixed(2)}</small>
+                    </div>
+                `;
+            }
+
+            html += `
+                    </div>
+                </div>
+            `;
+
+            if (data.potential_off_targets && data.potential_off_targets.length > 0) {
+                html += `
+                    <div class="result-card">
+                        <h3>잠재적 오프타겟 경고</h3>
+                        <ul class="suggestions-list">
+                `;
+
+                data.potential_off_targets.forEach(([kinase, activity]) => {
+                    html += `
+                        <li class="suggestion-item high">
+                            <strong>${kinase}</strong>: 예측 활성도 ${activity.toFixed(2)}
+                        </li>
+                    `;
+                });
+
+                html += `
+                        </ul>
+                    </div>
+                `;
+            }
+
+            container.innerHTML = html;
+        }
+
+        async function optimizeMolecule() {
+            const smiles = document.getElementById('optimize-smiles').value.trim();
+            const targetKinase = document.getElementById('optimize-target').value;
+            const iterations = parseInt(document.getElementById('optimize-iterations').value);
+
+            if (!smiles || !targetKinase) {
+                showError('optimize-error', 'SMILES와 타겟 키나아제를 입력하세요.');
+                return;
+            }
+
+            hideError('optimize-error');
+            showLoading('optimize-loading');
+            document.getElementById('optimize-results').innerHTML = '';
+
+            try {
+                const response = await fetch('/api/kinase/optimize', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        smiles,
+                        target_kinase: targetKinase,
+                        off_targets: selectedOffTargetsOptimize,
+                        n_iterations: iterations
+                    })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    displayOptimizationResults(data);
+                } else {
+                    showError('optimize-error', data.error || '최적화 실패');
+                }
+            } catch (error) {
+                showError('optimize-error', '서버 오류: ' + error.message);
+            } finally {
+                hideLoading('optimize-loading');
+            }
+        }
+
+        function displayOptimizationResults(data) {
+            const container = document.getElementById('optimize-results');
+
+            let html = `
+                <div class="result-card">
+                    <h3>최적화 결과</h3>
+                    <p><strong>초기 점수:</strong> ${data.initial_score.toFixed(2)}</p>
+                    <p><strong>최종 점수:</strong> ${data.final_score.toFixed(2)}</p>
+                    <p><strong>개선도:</strong> ${data.improvement.toFixed(2)}</p>
+                    <p><strong>반복 횟수:</strong> ${data.n_iterations}</p>
+                </div>
+
+                <div class="result-card">
+                    <h3>초기 분자</h3>
+                    <div class="molecule-display">${data.initial_smiles}</div>
+                </div>
+
+                <div class="result-card">
+                    <h3>최적화된 분자</h3>
+                    <div class="molecule-display">${data.optimized_smiles}</div>
+                </div>
+
+                <div class="result-card">
+                    <h3>최종 선택성 프로파일</h3>
+                    <p><strong>타겟 활성도:</strong> ${data.final_score_data.target_activity.toFixed(2)}</p>
+                    <p><strong>오프타겟 페널티:</strong> ${data.final_score_data.off_target_penalty.toFixed(2)}</p>
+                    <p><strong>문제 오프타겟 수:</strong> ${data.final_score_data.num_problematic_off_targets}</p>
+                </div>
+            `;
+
+            container.innerHTML = html;
+        }
+
+        async function designMolecule() {
+            const targetKinase = document.getElementById('design-target').value;
+            const generations = parseInt(document.getElementById('design-generations').value);
+
+            if (!targetKinase) {
+                showError('design-error', '타겟 키나아제를 선택하세요.');
+                return;
+            }
+
+            hideError('design-error');
+            showLoading('design-loading');
+            document.getElementById('design-results').innerHTML = '';
+
+            try {
+                const response = await fetch('/api/kinase/design', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        target_kinase: targetKinase,
+                        off_targets: selectedOffTargetsDesign,
+                        n_generations: generations
+                    })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    displayDesignResults(data);
+                } else {
+                    showError('design-error', data.error || '설계 실패');
+                }
+            } catch (error) {
+                showError('design-error', '서버 오류: ' + error.message);
+            } finally {
+                hideLoading('design-loading');
+            }
+        }
+
+        function displayDesignResults(data) {
+            const container = document.getElementById('design-results');
+
+            let html = `
+                <div class="result-card">
+                    <h3>신약 설계 완료</h3>
+                    <p><strong>타겟 키나아제:</strong> ${data.target_kinase}</p>
+                    <p><strong>진화 세대:</strong> ${data.n_generations}</p>
+                </div>
+
+                <div class="result-card">
+                    <h3>최상위 설계 분자</h3>
+            `;
+
+            if (data.top_molecules && data.top_molecules.length > 0) {
+                data.top_molecules.slice(0, 5).forEach((mol, i) => {
+                    html += `
+                        <div style="margin: 15px 0; padding: 15px; background: white; border-radius: 5px;">
+                            <h4>분자 ${i + 1}</h4>
+                            <div class="molecule-display">${mol.smiles}</div>
+                            <p><strong>적합도:</strong> ${mol.fitness.toFixed(2)}</p>
+                            <p><strong>타겟 활성도:</strong> ${mol.score_data.target_activity.toFixed(2)}</p>
+                            <p><strong>오프타겟 페널티:</strong> ${mol.score_data.off_target_penalty.toFixed(2)}</p>
+                        </div>
+                    `;
+                });
+            }
+
+            html += `</div>`;
+
+            container.innerHTML = html;
+        }
+
+        function showLoading(id) {
+            document.getElementById(id).classList.add('show');
+        }
+
+        function hideLoading(id) {
+            document.getElementById(id).classList.remove('show');
+        }
+
+        function showError(id, message) {
+            const element = document.getElementById(id);
+            element.textContent = message;
+            element.classList.add('show');
+        }
+
+        function hideError(id) {
+            document.getElementById(id).classList.remove('show');
+        }
+    </script>
+</body>
+</html>

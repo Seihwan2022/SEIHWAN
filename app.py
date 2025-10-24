@@ -6,9 +6,26 @@ from Bio.PDB.Polypeptide import is_aa
 import numpy as np
 import os
 import tempfile
+import json
+
+# Import kinase selectivity modules
+from kinase_selectivity import (
+    KinaseSelectivityPredictor,
+    SelectivityOptimizer,
+    MolecularDesigner,
+    KINASE_DATABASE,
+    get_kinase_list
+)
 
 app = Flask(__name__)
 CORS(app)
+
+# Initialize kinase selectivity system
+print("Initializing Kinase Selectivity AI System...")
+kinase_predictor = KinaseSelectivityPredictor()
+selectivity_optimizer = SelectivityOptimizer(kinase_predictor)
+molecular_designer = MolecularDesigner(kinase_predictor)
+print("Kinase Selectivity AI System ready!")
 
 # Create directory for storing PDB files
 PDB_DIR = "pdb_files"
@@ -176,6 +193,12 @@ def index():
     return render_template('index.html')
 
 
+@app.route('/kinase')
+def kinase_selectivity():
+    """Render kinase selectivity page"""
+    return render_template('kinase_selectivity.html')
+
+
 @app.route('/api/load_pdb', methods=['POST'])
 def load_pdb():
     """Load PDB structure and analyze ligand interactions"""
@@ -228,6 +251,179 @@ def load_pdb():
             'pdb_content': pdb_content,
             'pdb_id': pdb_id.upper(),
             'ligands': ligand_analysis
+        })
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/kinase/list', methods=['GET'])
+def get_kinases():
+    """Get list of available kinases"""
+    try:
+        kinase_list = get_kinase_list()
+        kinase_info = {
+            name: {
+                'name': KINASE_DATABASE[name]['name'],
+                'family': KINASE_DATABASE[name]['family'],
+                'therapeutic_area': KINASE_DATABASE[name]['therapeutic_area'],
+                'selectivity_importance': KINASE_DATABASE[name]['selectivity_importance']
+            }
+            for name in kinase_list
+        }
+
+        return jsonify({
+            'kinases': kinase_info,
+            'count': len(kinase_list)
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/kinase/predict', methods=['POST'])
+def predict_selectivity():
+    """Predict kinase selectivity for a molecule"""
+    try:
+        data = request.json
+        smiles = data.get('smiles', '').strip()
+        target_kinase = data.get('target_kinase', '').strip().upper()
+
+        if not smiles:
+            return jsonify({'error': 'SMILES string is required'}), 400
+
+        if not target_kinase:
+            return jsonify({'error': 'Target kinase is required'}), 400
+
+        # Predict selectivity
+        profile = kinase_predictor.calculate_selectivity_profile(
+            smiles, target_kinase, top_k=15
+        )
+
+        if profile is None:
+            return jsonify({'error': 'Could not analyze molecule. Check SMILES format.'}), 400
+
+        return jsonify(profile)
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/kinase/optimize', methods=['POST'])
+def optimize_selectivity():
+    """Optimize molecule for selectivity"""
+    try:
+        data = request.json
+        smiles = data.get('smiles', '').strip()
+        target_kinase = data.get('target_kinase', '').strip().upper()
+        off_targets = data.get('off_targets', [])
+        n_iterations = data.get('n_iterations', 3)
+
+        if not smiles:
+            return jsonify({'error': 'SMILES string is required'}), 400
+
+        if not target_kinase:
+            return jsonify({'error': 'Target kinase is required'}), 400
+
+        # Convert off_targets to uppercase
+        off_targets = [k.upper() for k in off_targets] if off_targets else None
+
+        # Optimize
+        result = selectivity_optimizer.optimize_selectivity(
+            smiles,
+            target_kinase,
+            off_target_kinases=off_targets,
+            n_iterations=min(n_iterations, 5),  # Limit iterations
+            n_analogs_per_iteration=10
+        )
+
+        return jsonify(result)
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/kinase/design', methods=['POST'])
+def design_molecule():
+    """Design new molecule with desired selectivity"""
+    try:
+        data = request.json
+        target_kinase = data.get('target_kinase', '').strip().upper()
+        off_targets = data.get('off_targets', [])
+        n_generations = data.get('n_generations', 5)
+
+        if not target_kinase:
+            return jsonify({'error': 'Target kinase is required'}), 400
+
+        # Convert off_targets to uppercase
+        off_targets = [k.upper() for k in off_targets] if off_targets else None
+
+        # Design
+        result = molecular_designer.design_selective_inhibitor(
+            target_kinase,
+            off_target_kinases=off_targets,
+            n_generations=min(n_generations, 10)  # Limit generations
+        )
+
+        return jsonify(result)
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/kinase/suggestions', methods=['POST'])
+def get_suggestions():
+    """Get modification suggestions for a molecule"""
+    try:
+        data = request.json
+        smiles = data.get('smiles', '').strip()
+        target_kinase = data.get('target_kinase', '').strip().upper()
+        off_targets = data.get('off_targets', [])
+
+        if not smiles:
+            return jsonify({'error': 'SMILES string is required'}), 400
+
+        if not target_kinase:
+            return jsonify({'error': 'Target kinase is required'}), 400
+
+        # Convert off_targets to uppercase
+        off_targets = [k.upper() for k in off_targets] if off_targets else None
+
+        # Get suggestions
+        result = selectivity_optimizer.suggest_modifications(
+            smiles,
+            target_kinase,
+            off_target_kinases=off_targets
+        )
+
+        if result is None:
+            return jsonify({'error': 'Could not analyze molecule'}), 400
+
+        return jsonify(result)
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/kinase/compare', methods=['POST'])
+def compare_molecules():
+    """Compare selectivity profiles of multiple molecules"""
+    try:
+        data = request.json
+        smiles_list = data.get('smiles_list', [])
+        target_kinase = data.get('target_kinase', '').strip().upper()
+
+        if not smiles_list:
+            return jsonify({'error': 'SMILES list is required'}), 400
+
+        if not target_kinase:
+            return jsonify({'error': 'Target kinase is required'}), 400
+
+        # Compare
+        comparison = kinase_predictor.compare_molecules(smiles_list, target_kinase)
+
+        return jsonify({
+            'target_kinase': target_kinase,
+            'comparison': comparison.to_dict(orient='records')
         })
 
     except Exception as e:
