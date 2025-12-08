@@ -1,4 +1,4 @@
-from flask import Flask, render_template, request, jsonify
+from flask import Flask, render_template, request, jsonify, send_file
 from flask_cors import CORS
 import requests
 from Bio.PDB import PDBParser, PDBIO, Select
@@ -6,9 +6,17 @@ from Bio.PDB.Polypeptide import is_aa
 import numpy as np
 import os
 import tempfile
+import json
+from io import BytesIO
+
+# Import analysis modules
+from modules.drug_discovery_insights import DrugDiscoveryInsights
 
 app = Flask(__name__)
 CORS(app)
+
+# Initialize analysis system
+analysis_system = DrugDiscoveryInsights()
 
 # Create directory for storing PDB files
 PDB_DIR = "pdb_files"
@@ -172,8 +180,14 @@ def detect_interactions(ligand_residue, binding_residues):
 
 @app.route('/')
 def index():
-    """Render main page"""
+    """Render PDB viewer page"""
     return render_template('index.html')
+
+
+@app.route('/analysis')
+def analysis():
+    """Render analysis page"""
+    return render_template('analysis.html')
 
 
 @app.route('/api/load_pdb', methods=['POST'])
@@ -234,5 +248,156 @@ def load_pdb():
         return jsonify({'error': str(e)}), 500
 
 
+@app.route('/api/analyze', methods=['POST'])
+def analyze():
+    """
+    Analyze medical literature and patents
+
+    Request body:
+    {
+        "query": "EGFR inhibitor cancer",
+        "max_literature": 50,
+        "max_patents": 30
+    }
+    """
+    try:
+        data = request.json
+        query = data.get('query', '').strip()
+        max_literature = data.get('max_literature', 50)
+        max_patents = data.get('max_patents', 30)
+
+        if not query:
+            return jsonify({'error': 'Query is required'}), 400
+
+        # Perform analysis
+        print(f"\n{'='*60}")
+        print(f"Starting analysis for query: {query}")
+        print(f"Max literature: {max_literature}, Max patents: {max_patents}")
+        print(f"{'='*60}\n")
+
+        insights = analysis_system.analyze_research_area(
+            query=query,
+            max_literature=max_literature,
+            max_patents=max_patents
+        )
+
+        # Store results for report generation
+        app.config['LAST_ANALYSIS'] = insights
+
+        return jsonify(insights)
+
+    except Exception as e:
+        print(f"Error during analysis: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/generate_report', methods=['GET'])
+def generate_report():
+    """Generate and download text report"""
+    try:
+        insights = app.config.get('LAST_ANALYSIS')
+
+        if not insights:
+            return jsonify({'error': 'No analysis data available'}), 400
+
+        # Generate report
+        report = analysis_system.generate_report(insights)
+
+        # Create file buffer
+        buffer = BytesIO()
+        buffer.write(report.encode('utf-8'))
+        buffer.seek(0)
+
+        filename = f"drug_discovery_report_{insights['query'].replace(' ', '_')}.txt"
+
+        return send_file(
+            buffer,
+            as_attachment=True,
+            download_name=filename,
+            mimetype='text/plain'
+        )
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/search_literature', methods=['POST'])
+def search_literature():
+    """Search PubMed literature only"""
+    try:
+        data = request.json
+        query = data.get('query', '').strip()
+        max_results = data.get('max_results', 50)
+
+        if not query:
+            return jsonify({'error': 'Query is required'}), 400
+
+        articles = analysis_system.literature_collector.search_and_fetch(
+            query, max_results
+        )
+
+        stats = analysis_system.literature_collector.get_statistics(articles)
+
+        return jsonify({
+            'query': query,
+            'articles': articles,
+            'statistics': stats
+        })
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/search_patents', methods=['POST'])
+def search_patents():
+    """Search patents only"""
+    try:
+        data = request.json
+        query = data.get('query', '').strip()
+        max_results = data.get('max_results', 30)
+
+        if not query:
+            return jsonify({'error': 'Query is required'}), 400
+
+        patents = analysis_system.patent_collector.search_google_patents(
+            query, max_results
+        )
+
+        landscape = analysis_system.patent_collector.analyze_patent_landscape(patents)
+
+        return jsonify({
+            'query': query,
+            'patents': patents,
+            'landscape': landscape
+        })
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/health', methods=['GET'])
+def health():
+    """Health check endpoint"""
+    return jsonify({
+        'status': 'healthy',
+        'services': {
+            'pdb_viewer': 'active',
+            'literature_analysis': 'active',
+            'patent_analysis': 'active'
+        }
+    })
+
+
 if __name__ == '__main__':
-    app.run(debug=True, port=5000)
+    import config
+    print("\n" + "="*60)
+    print("Medical Literature & Patent Analysis System")
+    print("="*60)
+    print(f"PDB Viewer: http://localhost:{config.PORT}/")
+    print(f"Analysis Dashboard: http://localhost:{config.PORT}/analysis")
+    print(f"API Documentation: http://localhost:{config.PORT}/api/health")
+    print("="*60 + "\n")
+
+    app.run(debug=config.DEBUG, port=config.PORT)

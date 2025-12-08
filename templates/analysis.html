@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Medical Literature & Patent Analysis System</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/analysis.css') }}">
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header class="header">
+            <div class="header-content">
+                <h1>Medical Literature & Patent Analysis System</h1>
+                <p class="subtitle">AI-Powered Drug Discovery Insights</p>
+            </div>
+            <nav class="nav-links">
+                <a href="/">PDB Viewer</a>
+                <a href="/analysis" class="active">Analysis</a>
+            </nav>
+        </header>
+
+        <!-- Search Section -->
+        <section class="search-section">
+            <div class="search-box">
+                <h2>Search Research Area</h2>
+                <div class="search-form">
+                    <input type="text" id="searchQuery" placeholder="Enter research area (e.g., EGFR inhibitor cancer, COVID-19 therapeutics)" />
+                    <div class="search-options">
+                        <label>
+                            <input type="number" id="maxLiterature" value="50" min="10" max="200" />
+                            <span>Max Articles</span>
+                        </label>
+                        <label>
+                            <input type="number" id="maxPatents" value="30" min="10" max="100" />
+                            <span>Max Patents</span>
+                        </label>
+                    </div>
+                    <button id="analyzeBtn" class="btn-primary">
+                        <span class="btn-text">Analyze</span>
+                        <span class="btn-loading" style="display: none;">Analyzing...</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Loading Indicator -->
+        <div id="loadingIndicator" class="loading-indicator" style="display: none;">
+            <div class="spinner"></div>
+            <p>Analyzing literature and patents... This may take a few minutes.</p>
+            <div class="progress-steps">
+                <div class="step">Collecting literature</div>
+                <div class="step">Collecting patents</div>
+                <div class="step">Extracting insights</div>
+                <div class="step">Generating report</div>
+            </div>
+        </div>
+
+        <!-- Results Section -->
+        <div id="resultsSection" style="display: none;">
+
+            <!-- Summary Cards -->
+            <section class="summary-cards">
+                <div class="card">
+                    <h3>Articles Analyzed</h3>
+                    <div class="card-value" id="totalArticles">0</div>
+                    <div class="card-label">Scientific Publications</div>
+                </div>
+                <div class="card">
+                    <h3>Patents Analyzed</h3>
+                    <div class="card-value" id="totalPatents">0</div>
+                    <div class="card-label">Patent Documents</div>
+                </div>
+                <div class="card">
+                    <h3>Drug Targets</h3>
+                    <div class="card-value" id="totalTargets">0</div>
+                    <div class="card-label">Identified Targets</div>
+                </div>
+                <div class="card">
+                    <h3>Key Players</h3>
+                    <div class="card-value" id="totalPlayers">0</div>
+                    <div class="card-label">Companies/Institutions</div>
+                </div>
+            </section>
+
+            <!-- Tabs -->
+            <section class="tabs-section">
+                <div class="tabs">
+                    <button class="tab active" data-tab="overview">Overview</button>
+                    <button class="tab" data-tab="targets">Drug Targets</button>
+                    <button class="tab" data-tab="clinical">Clinical Insights</button>
+                    <button class="tab" data-tab="competitive">Competitive Analysis</button>
+                    <button class="tab" data-tab="recommendations">Recommendations</button>
+                    <button class="tab" data-tab="literature">Key Literature</button>
+                    <button class="tab" data-tab="patents">Key Patents</button>
+                </div>
+
+                <div class="tab-content">
+
+                    <!-- Overview Tab -->
+                    <div class="tab-pane active" id="overview-pane">
+                        <h2>Analysis Overview</h2>
+
+                        <div class="info-section">
+                            <h3>Query Information</h3>
+                            <div id="queryInfo" class="info-box"></div>
+                        </div>
+
+                        <div class="charts-grid">
+                            <div class="chart-container">
+                                <h3>Literature Timeline</h3>
+                                <div id="literatureTimeline"></div>
+                            </div>
+                            <div class="chart-container">
+                                <h3>Patent Timeline</h3>
+                                <div id="patentTimeline"></div>
+                            </div>
+                        </div>
+
+                        <div class="charts-grid">
+                            <div class="chart-container">
+                                <h3>Top Journals</h3>
+                                <div id="topJournals"></div>
+                            </div>
+                            <div class="chart-container">
+                                <h3>Technology Trends</h3>
+                                <div id="technologyTrends"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Drug Targets Tab -->
+                    <div class="tab-pane" id="targets-pane">
+                        <h2>Identified Drug Targets</h2>
+                        <div id="targetsTable" class="data-table"></div>
+                        <div class="chart-container">
+                            <h3>Target Categories</h3>
+                            <div id="targetCategories"></div>
+                        </div>
+                    </div>
+
+                    <!-- Clinical Insights Tab -->
+                    <div class="tab-pane" id="clinical-pane">
+                        <h2>Clinical Insights</h2>
+
+                        <div class="clinical-section">
+                            <h3>Clinical Trials</h3>
+                            <div id="clinicalTrials" class="list-container"></div>
+                        </div>
+
+                        <div class="clinical-section">
+                            <h3>Efficacy Data</h3>
+                            <div id="efficacyData" class="list-container"></div>
+                        </div>
+
+                        <div class="clinical-section">
+                            <h3>Safety Signals</h3>
+                            <div id="safetySignals" class="list-container"></div>
+                        </div>
+
+                        <div class="clinical-section">
+                            <h3>Biomarkers</h3>
+                            <div id="biomarkers" class="list-container"></div>
+                        </div>
+                    </div>
+
+                    <!-- Competitive Analysis Tab -->
+                    <div class="tab-pane" id="competitive-pane">
+                        <h2>Competitive Landscape</h2>
+
+                        <div class="competitive-metrics">
+                            <div class="metric-card">
+                                <h4>Market Concentration</h4>
+                                <div id="marketConcentration"></div>
+                            </div>
+                        </div>
+
+                        <div class="charts-grid">
+                            <div class="chart-container">
+                                <h3>Top Patent Assignees</h3>
+                                <div id="topAssignees"></div>
+                            </div>
+                            <div class="chart-container">
+                                <h3>Research Institutions</h3>
+                                <div id="topInstitutions"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Recommendations Tab -->
+                    <div class="tab-pane" id="recommendations-pane">
+                        <h2>Strategic Recommendations</h2>
+
+                        <div class="recommendation-section">
+                            <h3>High-Potential Targets</h3>
+                            <div id="highPotentialTargets" class="recommendation-list"></div>
+                        </div>
+
+                        <div class="recommendation-section">
+                            <h3>White Space Opportunities</h3>
+                            <div id="whiteSpaceOpportunities" class="recommendation-list"></div>
+                        </div>
+
+                        <div class="recommendation-section">
+                            <h3>Partnership Opportunities</h3>
+                            <div id="partnershipOpportunities" class="recommendation-list"></div>
+                        </div>
+
+                        <div class="recommendation-section">
+                            <h3>Risk Factors</h3>
+                            <div id="riskFactors" class="recommendation-list"></div>
+                        </div>
+
+                        <div class="recommendation-section">
+                            <h3>Investment Priorities</h3>
+                            <div id="investmentPriorities" class="recommendation-list"></div>
+                        </div>
+                    </div>
+
+                    <!-- Key Literature Tab -->
+                    <div class="tab-pane" id="literature-pane">
+                        <h2>Key Scientific Literature</h2>
+                        <div id="keyLiterature" class="references-list"></div>
+                    </div>
+
+                    <!-- Key Patents Tab -->
+                    <div class="tab-pane" id="patents-pane">
+                        <h2>Key Patents</h2>
+                        <div id="keyPatents" class="references-list"></div>
+                    </div>
+
+                </div>
+            </section>
+
+            <!-- Export Options -->
+            <section class="export-section">
+                <h3>Export Results</h3>
+                <div class="export-buttons">
+                    <button id="exportJson" class="btn-secondary">Export as JSON</button>
+                    <button id="exportReport" class="btn-secondary">Generate Report</button>
+                </div>
+            </section>
+
+        </div>
+
+        <!-- Error Display -->
+        <div id="errorDisplay" class="error-display" style="display: none;"></div>
+
+    </div>
+
+    <script src="{{ url_for('static', filename='js/analysis.js') }}"></script>
+</body>
+</html>
