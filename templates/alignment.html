@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>단백질 구조 정렬 도구</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/alignment.css') }}">
+    <script src="https://3Dmol.csb.pitt.edu/build/3Dmol-min.js"></script>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>단백질 구조 정렬 도구</h1>
+            <p>타겟 단백질명으로 Co-crystal 구조를 검색하고, Sequence 및 3D Structure Alignment를 수행합니다</p>
+            <nav>
+                <a href="/" class="nav-link">리간드 상호작용 뷰어</a>
+                <a href="/alignment" class="nav-link active">구조 정렬 도구</a>
+            </nav>
+        </header>
+
+        <!-- Step 1: Search -->
+        <section class="step-section" id="step-search">
+            <div class="step-header">
+                <span class="step-number">1</span>
+                <h2>타겟 단백질 검색</h2>
+            </div>
+            <div class="step-content">
+                <div class="search-form">
+                    <input type="text" id="target-input" placeholder="예: CDK2, EGFR, ACE2, HIV protease" />
+                    <input type="number" id="max-results" value="20" min="5" max="100" />
+                    <button id="search-btn" onclick="searchPDB()">검색</button>
+                </div>
+                <div id="search-loading" class="loading hidden">
+                    <div class="spinner"></div>
+                    <span>PDB 데이터베이스 검색 중...</span>
+                </div>
+                <div id="search-error" class="error-message hidden"></div>
+            </div>
+        </section>
+
+        <!-- Step 2: Select Structures -->
+        <section class="step-section hidden" id="step-select">
+            <div class="step-header">
+                <span class="step-number">2</span>
+                <h2>구조 선택</h2>
+                <div class="step-actions">
+                    <button class="btn-secondary" onclick="selectAll()">전체 선택</button>
+                    <button class="btn-secondary" onclick="deselectAll()">전체 해제</button>
+                    <span id="selected-count">0개 선택됨</span>
+                </div>
+            </div>
+            <div class="step-content">
+                <div id="search-results" class="results-grid"></div>
+            </div>
+        </section>
+
+        <!-- Step 3: Alignment -->
+        <section class="step-section hidden" id="step-align">
+            <div class="step-header">
+                <span class="step-number">3</span>
+                <h2>구조 정렬</h2>
+            </div>
+            <div class="step-content">
+                <div class="align-options">
+                    <div class="option-group">
+                        <label for="reference-select">기준 구조 (Reference):</label>
+                        <select id="reference-select"></select>
+                    </div>
+                    <button id="align-btn" onclick="performAlignment()">정렬 수행</button>
+                </div>
+                <div id="align-loading" class="loading hidden">
+                    <div class="spinner"></div>
+                    <span>구조 정렬 수행 중... (다소 시간이 걸릴 수 있습니다)</span>
+                </div>
+                <div id="align-error" class="error-message hidden"></div>
+            </div>
+        </section>
+
+        <!-- Step 4: Results & Visualization -->
+        <section class="step-section hidden" id="step-results">
+            <div class="step-header">
+                <span class="step-number">4</span>
+                <h2>정렬 결과 및 3D 시각화</h2>
+                <div class="step-actions">
+                    <button id="download-btn" onclick="downloadAligned()">정렬된 구조 다운로드 (ZIP)</button>
+                </div>
+            </div>
+            <div class="step-content results-content">
+                <!-- 3D Viewer -->
+                <div class="viewer-panel">
+                    <h3>3D 구조 뷰어 (겹침 구조)</h3>
+                    <div id="alignment-viewer"></div>
+                    <div class="viewer-controls">
+                        <button onclick="resetAlignmentView()">뷰 리셋</button>
+                        <button onclick="toggleStyle('cartoon')">Cartoon</button>
+                        <button onclick="toggleStyle('ribbon')">Ribbon</button>
+                        <button onclick="toggleStyle('trace')">Trace</button>
+                        <button onclick="showLigandsOnly()">리간드만 표시</button>
+                        <button onclick="toggleAllLigands()">리간드 토글</button>
+                    </div>
+                    <div class="structure-toggles" id="structure-toggles"></div>
+                </div>
+
+                <!-- Results Panel -->
+                <div class="info-panel">
+                    <!-- Alignment Statistics -->
+                    <div class="result-card">
+                        <h3>정렬 통계</h3>
+                        <div id="alignment-stats" class="stats-content"></div>
+                    </div>
+
+                    <!-- Sequence Alignment -->
+                    <div class="result-card">
+                        <h3>서열 정렬 (Sequence Alignment)</h3>
+                        <div id="sequence-alignment" class="sequence-content"></div>
+                    </div>
+
+                    <!-- Ligand Information -->
+                    <div class="result-card">
+                        <h3>리간드 정보</h3>
+                        <div id="ligand-info" class="ligand-content"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/alignment.js') }}"></script>
+</body>
+</html>
