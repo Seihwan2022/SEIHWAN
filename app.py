@@ -5,10 +5,25 @@ from Bio.PDB import PDBParser, PDBIO, Select
 from Bio.PDB.Polypeptide import is_aa
 import numpy as np
 import os
+import sys
 import tempfile
+
+# Add modules to path
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 app = Flask(__name__)
 CORS(app)
+
+# Import AI Drug Discovery modules
+try:
+    from modules.target_discovery import TargetDiscovery, discover_targets
+    from modules.structure_retrieval import StructureRetrieval, get_structure_for_target
+    from modules.structure_based_design import StructureBasedDesign, DockingMethod
+    from modules.virtual_screening import VirtualScreening, CompoundSource
+    MODULES_AVAILABLE = True
+except ImportError as e:
+    print(f"Warning: AI modules not fully loaded: {e}")
+    MODULES_AVAILABLE = False
 
 # Create directory for storing PDB files
 PDB_DIR = "pdb_files"
@@ -234,5 +249,254 @@ def load_pdb():
         return jsonify({'error': str(e)}), 500
 
 
+# ===== AI Drug Discovery Routes =====
+
+@app.route('/researcher')
+def researcher():
+    """Render AI Drug Discovery Researcher page"""
+    return render_template('researcher.html')
+
+
+@app.route('/api/discover_targets', methods=['POST'])
+def api_discover_targets():
+    """Discover drug targets for a disease"""
+    if not MODULES_AVAILABLE:
+        return jsonify({'error': 'AI modules not available'}), 500
+
+    try:
+        data = request.json
+        disease = data.get('disease', '').strip()
+        limit = data.get('limit', 10)
+
+        if not disease:
+            return jsonify({'error': 'Disease name is required'}), 400
+
+        targets = discover_targets(disease, limit)
+
+        return jsonify({
+            'disease': disease,
+            'targets': [t.to_dict() for t in targets]
+        })
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/get_structure', methods=['POST'])
+def api_get_structure():
+    """Get protein structure from PDB or AlphaFold"""
+    if not MODULES_AVAILABLE:
+        return jsonify({'error': 'AI modules not available'}), 500
+
+    try:
+        data = request.json
+        uniprot_id = data.get('uniprot_id', '').strip()
+
+        if not uniprot_id:
+            return jsonify({'error': 'UniProt ID is required'}), 400
+
+        retrieval = StructureRetrieval()
+        structure = retrieval.get_structure(uniprot_id)
+
+        if structure:
+            return jsonify({
+                'structure_id': structure.structure_id,
+                'uniprot_id': structure.uniprot_id,
+                'source': structure.source.value,
+                'quality': structure.quality.value,
+                'resolution': structure.resolution,
+                'chains': structure.chains,
+                'ligands': structure.ligands,
+                'file_path': structure.file_path
+            })
+        else:
+            return jsonify({'error': 'No structure found'}), 404
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/dock_compounds', methods=['POST'])
+def api_dock_compounds():
+    """Run molecular docking"""
+    if not MODULES_AVAILABLE:
+        return jsonify({'error': 'AI modules not available'}), 500
+
+    try:
+        data = request.json
+        target_id = data.get('target_id', '')
+        method = data.get('method', 'diffdock')
+
+        designer = StructureBasedDesign()
+
+        # Get known actives for the target
+        screener = VirtualScreening()
+        known_actives = screener.search_known_actives(target_id)
+
+        # Dock known actives (demonstration)
+        docking_results = []
+        for compound in known_actives[:5]:
+            result = designer.dock_ligand(
+                protein_pdb="",  # Would use actual structure
+                ligand_smiles=compound.smiles,
+                ligand_name=compound.name,
+                method=DockingMethod.DIFFDOCK
+            )
+            if result.success:
+                docking_results.append({
+                    'name': result.ligand_name,
+                    'score': result.best_score,
+                    'poses': len(result.poses)
+                })
+
+        return jsonify({
+            'target_id': target_id,
+            'method': method,
+            'compounds_docked': len(docking_results),
+            'results': docking_results
+        })
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/screen_compounds', methods=['POST'])
+def api_screen_compounds():
+    """Run virtual screening"""
+    if not MODULES_AVAILABLE:
+        return jsonify({'error': 'AI modules not available'}), 500
+
+    try:
+        data = request.json
+        target_id = data.get('target_id', '')
+        library = data.get('library', 'zinc')
+        max_compounds = data.get('max_compounds', 100)
+
+        screener = VirtualScreening()
+
+        source_map = {
+            'zinc': CompoundSource.ZINC,
+            'chembl': CompoundSource.CHEMBL,
+            'pubchem': CompoundSource.PUBCHEM
+        }
+
+        result = screener.screen_library(
+            target_id=target_id,
+            library_source=source_map.get(library, CompoundSource.ZINC),
+            max_compounds=max_compounds
+        )
+
+        return jsonify({
+            'target_id': target_id,
+            'library': library,
+            'total_screened': result.total_screened,
+            'hits': result.passed_filters,
+            'filters_applied': result.filters_applied,
+            'top_compounds': [c.to_dict() for c in result.compounds[:20]]
+        })
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/analyze_binding_site', methods=['POST'])
+def api_analyze_binding_site():
+    """Analyze binding site"""
+    if not MODULES_AVAILABLE:
+        return jsonify({'error': 'AI modules not available'}), 500
+
+    try:
+        data = request.json
+        pdb_content = data.get('pdb_content', '')
+        ligand_resname = data.get('ligand_resname', '')
+
+        if not pdb_content or not ligand_resname:
+            return jsonify({'error': 'PDB content and ligand name required'}), 400
+
+        designer = StructureBasedDesign()
+        binding_site = designer.analyze_binding_site(pdb_content, ligand_resname)
+
+        return jsonify({
+            'site_id': binding_site.site_id,
+            'center': binding_site.center,
+            'residues': binding_site.residues,
+            'druggability_score': binding_site.druggability_score,
+            'hydrophobicity': binding_site.hydrophobicity,
+            'polarity': binding_site.polarity
+        })
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/calculate_properties', methods=['POST'])
+def api_calculate_properties():
+    """Calculate molecular properties for a SMILES"""
+    if not MODULES_AVAILABLE:
+        return jsonify({'error': 'AI modules not available'}), 500
+
+    try:
+        data = request.json
+        smiles = data.get('smiles', '').strip()
+
+        if not smiles:
+            return jsonify({'error': 'SMILES is required'}), 400
+
+        screener = VirtualScreening()
+        properties = screener.calculate_properties(smiles)
+
+        lipinski_passes, lipinski_violations = properties.passes_lipinski()
+        veber_passes, veber_violations = properties.passes_veber()
+
+        return jsonify({
+            'smiles': smiles,
+            'properties': properties.to_dict(),
+            'lipinski': {
+                'passes': lipinski_passes,
+                'violations': lipinski_violations
+            },
+            'veber': {
+                'passes': veber_passes,
+                'violations': veber_violations
+            }
+        })
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/predict_admet', methods=['POST'])
+def api_predict_admet():
+    """Predict ADMET properties"""
+    if not MODULES_AVAILABLE:
+        return jsonify({'error': 'AI modules not available'}), 500
+
+    try:
+        data = request.json
+        smiles = data.get('smiles', '').strip()
+
+        if not smiles:
+            return jsonify({'error': 'SMILES is required'}), 400
+
+        screener = VirtualScreening()
+        admet = screener.predict_admet(smiles)
+
+        return jsonify({
+            'smiles': smiles,
+            'admet': admet.to_dict()
+        })
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
 if __name__ == '__main__':
+    print("\n" + "="*60)
+    print("AI Drug Discovery Research Platform")
+    print("="*60)
+    print("\nAvailable endpoints:")
+    print("  - /              : PDB Structure Viewer")
+    print("  - /researcher    : AI Drug Discovery Pipeline")
+    print("  - /api/...       : REST API endpoints")
+    print("\n" + "="*60 + "\n")
     app.run(debug=True, port=5000)
