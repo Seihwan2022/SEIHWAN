@@ -1,0 +1,60 @@
+appId: com.thorl.moltbot
+productName: MolTBot
+copyright: Copyright © 2024 THORL Platform
+
+directories:
+  buildResources: resources
+  output: release
+
+files:
+  - dist/**/*
+  - resources/**/*
+  - "!**/node_modules/*/{CHANGELOG.md,README.md,readme.md,README,readme,test,__tests__,tests,powered-test,*.ts}"
+
+extraResources:
+  - from: backend
+    to: backend
+    filter:
+      - "**/*"
+      - "!**/__pycache__/**"
+      - "!**/*.pyc"
+      - "!**/venv/**"
+      - "!**/.env"
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+  icon: resources/icons/icon.ico
+  publisherName: THORL Platform
+  artifactName: "${productName}-${version}-${arch}.${ext}"
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: MolTBot
+  installerIcon: resources/icons/icon.ico
+  uninstallerIcon: resources/icons/icon.ico
+  installerHeaderIcon: resources/icons/icon.ico
+  license: LICENSE.txt
+  language: 1033
+
+portable:
+  artifactName: "${productName}-${version}-portable.${ext}"
+
+publish:
+  provider: github
+  owner: thorl-platform
+  repo: moltbot
+  releaseType: release
+
+# Auto-updater configuration
+autoUpdate:
+  checkForUpdatesOnStart: true

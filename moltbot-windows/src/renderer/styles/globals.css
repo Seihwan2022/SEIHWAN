@@ -1,0 +1,234 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * {
+    @apply border-dark-700;
+  }
+
+  body {
+    @apply bg-dark-950 text-dark-100 font-sans antialiased;
+    overflow: hidden;
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    @apply bg-dark-900;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    @apply bg-dark-600 rounded-full;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-dark-500;
+  }
+
+  /* Light mode */
+  .light {
+    @apply bg-gray-50 text-gray-900;
+  }
+
+  .light ::-webkit-scrollbar-track {
+    @apply bg-gray-100;
+  }
+
+  .light ::-webkit-scrollbar-thumb {
+    @apply bg-gray-400;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg font-medium transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-dark-950 disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .btn-primary {
+    @apply btn bg-primary-600 text-white hover:bg-primary-500 focus:ring-primary-500;
+  }
+
+  .btn-secondary {
+    @apply btn bg-dark-700 text-dark-100 hover:bg-dark-600 focus:ring-dark-500;
+  }
+
+  .btn-ghost {
+    @apply btn bg-transparent text-dark-300 hover:bg-dark-800 hover:text-dark-100;
+  }
+
+  .btn-danger {
+    @apply btn bg-red-600 text-white hover:bg-red-500 focus:ring-red-500;
+  }
+
+  .btn-sm {
+    @apply px-3 py-1.5 text-sm;
+  }
+
+  .btn-lg {
+    @apply px-6 py-3 text-lg;
+  }
+
+  .input {
+    @apply w-full px-4 py-2 bg-dark-800 border border-dark-600 rounded-lg text-dark-100 placeholder-dark-400 focus:outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-colors;
+  }
+
+  .input-error {
+    @apply border-red-500 focus:border-red-500 focus:ring-red-500;
+  }
+
+  .label {
+    @apply block text-sm font-medium text-dark-300 mb-1;
+  }
+
+  .card {
+    @apply bg-dark-900 rounded-xl border border-dark-700 shadow-lg;
+  }
+
+  .card-header {
+    @apply px-4 py-3 border-b border-dark-700;
+  }
+
+  .card-body {
+    @apply p-4;
+  }
+
+  .card-footer {
+    @apply px-4 py-3 border-t border-dark-700;
+  }
+
+  .badge {
+    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;
+  }
+
+  .badge-success {
+    @apply badge bg-green-500/20 text-green-400;
+  }
+
+  .badge-warning {
+    @apply badge bg-yellow-500/20 text-yellow-400;
+  }
+
+  .badge-danger {
+    @apply badge bg-red-500/20 text-red-400;
+  }
+
+  .badge-info {
+    @apply badge bg-blue-500/20 text-blue-400;
+  }
+
+  .tooltip {
+    @apply absolute z-50 px-2 py-1 text-xs bg-dark-700 text-dark-100 rounded shadow-lg;
+  }
+
+  /* Molecule viewer container */
+  .mol-viewer {
+    @apply w-full h-full bg-black rounded-lg overflow-hidden;
+  }
+
+  /* Tab styles */
+  .tab-list {
+    @apply flex gap-1 p-1 bg-dark-800 rounded-lg;
+  }
+
+  .tab-trigger {
+    @apply px-4 py-2 text-sm font-medium text-dark-400 rounded-md transition-colors hover:text-dark-100 hover:bg-dark-700 data-[state=active]:bg-dark-700 data-[state=active]:text-primary-400;
+  }
+
+  /* Progress bar */
+  .progress-bar {
+    @apply h-2 bg-dark-700 rounded-full overflow-hidden;
+  }
+
+  .progress-bar-fill {
+    @apply h-full bg-primary-500 transition-all duration-300;
+  }
+
+  /* Table styles */
+  .table {
+    @apply w-full text-sm;
+  }
+
+  .table th {
+    @apply px-4 py-3 text-left font-medium text-dark-300 bg-dark-800 border-b border-dark-700;
+  }
+
+  .table td {
+    @apply px-4 py-3 border-b border-dark-800;
+  }
+
+  .table tr:hover td {
+    @apply bg-dark-800/50;
+  }
+
+  /* Sidebar navigation */
+  .sidebar-item {
+    @apply flex items-center gap-3 px-3 py-2 rounded-lg text-dark-400 hover:text-dark-100 hover:bg-dark-800 transition-colors cursor-pointer;
+  }
+
+  .sidebar-item.active {
+    @apply bg-primary-600/20 text-primary-400 border-l-2 border-primary-500;
+  }
+
+  /* Code block */
+  .code-block {
+    @apply p-4 bg-dark-800 rounded-lg font-mono text-sm overflow-x-auto;
+  }
+
+  /* Chat bubbles */
+  .chat-bubble {
+    @apply max-w-[80%] px-4 py-2 rounded-2xl;
+  }
+
+  .chat-bubble-user {
+    @apply chat-bubble bg-primary-600 text-white ml-auto rounded-br-sm;
+  }
+
+  .chat-bubble-assistant {
+    @apply chat-bubble bg-dark-700 text-dark-100 mr-auto rounded-bl-sm;
+  }
+
+  /* Loading spinner */
+  .spinner {
+    @apply animate-spin h-5 w-5 border-2 border-current border-t-transparent rounded-full;
+  }
+
+  /* Light mode overrides */
+  .light .input {
+    @apply bg-white border-gray-300 text-gray-900 placeholder-gray-400;
+  }
+
+  .light .card {
+    @apply bg-white border-gray-200;
+  }
+
+  .light .sidebar-item {
+    @apply text-gray-600 hover:text-gray-900 hover:bg-gray-100;
+  }
+
+  .light .sidebar-item.active {
+    @apply bg-primary-50 text-primary-600;
+  }
+}
+
+@layer utilities {
+  .text-gradient {
+    @apply bg-clip-text text-transparent bg-gradient-to-r from-primary-400 to-accent-400;
+  }
+
+  .glass {
+    @apply bg-dark-900/80 backdrop-blur-lg;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+}
